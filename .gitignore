@@ -6,6 +6,9 @@ supabase/backups/
 .opencode/**/*
 .opencode/*
 .claude/settings.local.json
+.claude/memory
+.claude/memory/**
+
 
 # Logs
 logs

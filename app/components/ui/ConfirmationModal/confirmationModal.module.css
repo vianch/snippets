@@ -1,31 +1,64 @@
 .modal {
-	min-width: 350px;
+	background: var(--bg-color-dark);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-lg);
+	box-shadow: var(--card-shadow-hover);
+	color: var(--foreground-color);
+	max-width: calc(100% - 2rem);
+	padding: 0;
+	width: 26rem;
+}
+
+.modal::backdrop {
+	background: rgb(0 0 0 / 58%);
+}
+
+.content {
+	padding: 1.5rem;
 }
 
 .header {
-	display: flex;
 	align-items: center;
-	gap: 8px;
-	margin-bottom: 8px;
+	display: flex;
+	gap: 0.75rem;
+}
+
+.icon {
+	display: inline-flex;
 }
 
 .title {
+	font-size: var(--big-font-size);
 	margin: 0;
-	font-size: var(--font-size);
 }
 
 .description {
-	margin: 24px 0;
-	color: var(--foreground-color);
+	color: var(--gray-color);
+	margin: 0.75rem 0 1.5rem;
 }
 
 .actions {
 	display: flex;
-	gap: 8px;
+	flex-wrap: wrap;
+	gap: 0.5rem;
 	justify-content: flex-end;
 }
 
 .button {
-	padding: 0.4rem 1rem;
-	height: 44px;
+	min-height: 2.75rem;
+	padding: 0.5rem 1rem;
+}
+
+.destructive {
+	border-color: var(--red-color);
+}
+
+.error {
+	color: var(--red-color);
+	margin: 0 0 1rem;
+}
+
+.button[aria-disabled="true"] {
+	cursor: progress;
+	opacity: 0.55;
 }

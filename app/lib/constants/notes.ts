@@ -69,3 +69,17 @@ export const enum NoteResizeAxis {
 	Horizontal = "horizontal",
 	Vertical = "vertical",
 }
+
+export const DefaultSaveNoteShortcutLabel = "Ctrl S";
+
+export const MacPlatformMarker = "Mac";
+
+export const MacSaveNoteShortcutLabel = "⌘ S";
+
+export const NewNoteGapPx = 16;
+
+export const NoteTitleMaxLength = 28;
+
+export const SaveNoteShortcutKey = "s";
+
+export const NoteQueryPageSize = 500;

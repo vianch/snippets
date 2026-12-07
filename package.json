@@ -51,6 +51,7 @@
 		"clsx": "^2.1.1",
 		"cmdk": "^1.1.1",
 		"html-to-image": "^1.11.13",
+		"i18next": "^26.7.2",
 		"isomorphic-dompurify": "^3.13.0",
 		"marked": "^17.0.4",
 		"mysql2": "^3.22.5",
@@ -58,6 +59,7 @@
 		"pg": "^8.22.0",
 		"react": "^19.2.0",
 		"react-dom": "^19.2.0",
+		"react-i18next": "^16.6.6",
 		"shiki": "^4.0.2",
 		"zustand": "^5.0.11"
 	},

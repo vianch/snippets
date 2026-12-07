@@ -20,17 +20,21 @@ type NoteColorName = "yellow" | "green" | "blue" | "purple";
 
 type NoteData = {
 	$id: UUID;
-	user_id: UUID;
-	created_at: string;
-	updated_at: string;
 	body: string;
 	color: NoteColorName;
+	created_at: string;
+	deleted_at: string | null;
 	position: NotePosition;
 	size: NoteSize;
+	title: string;
+	updated_at: string;
+	user_id: UUID;
 };
 
 type NoteRecord = Omit<NoteData, "size"> & {
 	size: NoteSize | null;
 };
 
-type NoteChanges = Partial<Pick<NoteData, "body" | "position" | "size">>;
+type NoteChanges = Partial<
+	Pick<NoteData, "body" | "color" | "position" | "size" | "title">
+>;
