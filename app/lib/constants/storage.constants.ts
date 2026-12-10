@@ -74,7 +74,7 @@ export const SnippetVersionSummaryColumns =
 export const NoteTableName = "note";
 
 export const NoteColumns =
-	"$id, user_id, created_at, updated_at, body, color, position, size";
+	"$id, body, color, created_at, deleted_at, position, size, title, updated_at, user_id";
 
 // Postgres function that allocates the next version_number and inserts in one
 // statement — see supabase/migrations/20260809200000_create_snippet_version_rpc.sql.

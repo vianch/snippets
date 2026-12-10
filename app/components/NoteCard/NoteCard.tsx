@@ -1,15 +1,20 @@
-import { useRef, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
+import { useTranslation } from "react-i18next";
 
-/* Components */
-import Loading from "@/components/ui/icons/Loading";
-import Trash from "@/components/ui/icons/Trash";
+import { I18nNamespaces } from "@/lib/constants/i18n.constants";
 import {
 	DefaultNoteSize,
 	NoteResizeAxis,
-	NoteSaveDebounceMs,
+	NoteTitleMaxLength,
 	NotesStackedLayoutQuery,
 } from "@/lib/constants/notes";
+import notesTranslations from "@/lib/i18n/notes";
+
+import Button from "@/components/ui/Button/Button";
+import DotsThreeVertical from "@/components/ui/icons/DotsThreeVertical";
+import Trash from "@/components/ui/icons/Trash";
+import Input from "@/components/ui/Input/Input";
 import {
 	autoGrow,
 	isSameNoteSize,
@@ -18,33 +23,38 @@ import {
 	setZIndex,
 } from "@/utils/notes.utils";
 
+import NoteColorPicker from "./NoteColorPicker/NoteColorPicker";
+
 import style from "./noteCard.module.css";
 
 type NoteCardProps = {
 	autoFocus: boolean;
+	isForegrounded: boolean;
 	note: NoteData;
-	onDelete: (noteId: UUID) => Promise<boolean>;
-	onUpdate: (noteId: UUID, changes: NoteChanges) => Promise<void>;
+	onDelete: (noteId: UUID) => void;
+	onEdit: (noteId: UUID, changes: NoteChanges) => void;
+	onSave: (noteId: UUID) => void;
 };
 
 const NoteCard = ({
 	autoFocus,
+	isForegrounded,
 	note,
 	onDelete,
-	onUpdate,
+	onEdit,
+	onSave,
 }: NoteCardProps): React.ReactElement => {
 	const [notePosition, setNotePosition] = useState<NotePosition>(note.position);
 	const [noteSize, setNoteSize] = useState<NoteSize>(note.size);
-	const [isSaving, setIsSaving] = useState<boolean>(false);
-	const [isLeaving, setIsLeaving] = useState<boolean>(false);
-	const noteBody = note.body ?? "";
+	const { t } = useTranslation(I18nNamespaces.Notes, {
+		i18n: notesTranslations,
+	});
 
 	// references
 	const cardRef = useRef<HTMLDivElement | null>(null);
 	const headerRef = useRef<HTMLDivElement | null>(null);
 	const bodyRef = useRef<HTMLDivElement | null>(null);
 	const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
-	const pendingBodySaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const latestPositionRef = useRef<NotePosition>(note.position);
 	const latestSizeRef = useRef<NoteSize>(noteSize);
 
@@ -54,39 +64,6 @@ const NoteCard = ({
 	const resizeAxis = useRef<NoteResizeAxis | null>(null);
 	const isDragging = useRef(false);
 	const hasMovedWhileDragging = useRef(false);
-
-	const saveChanges = (changes: NoteChanges): void => {
-		setIsSaving(true);
-		onUpdate(note.$id, changes).finally(() => setIsSaving(false));
-	};
-
-	const cancelPendingBodySave = (): boolean => {
-		const hasPendingBodySave = pendingBodySaveRef.current !== null;
-
-		if (pendingBodySaveRef.current) {
-			clearTimeout(pendingBodySaveRef.current);
-			pendingBodySaveRef.current = null;
-		}
-
-		return hasPendingBodySave;
-	};
-
-	const flushPendingBodySave = (): void => {
-		if (cancelPendingBodySave()) {
-			saveChanges({
-				body: textAreaRef.current?.value ?? "",
-				size: latestSizeRef.current,
-			});
-		}
-	};
-
-	const scheduleBodySave = (): void => {
-		cancelPendingBodySave();
-		pendingBodySaveRef.current = setTimeout(
-			flushPendingBodySave,
-			NoteSaveDebounceMs
-		);
-	};
 
 	const applyNoteSize = (nextSize: NoteSize): void => {
 		latestSizeRef.current = nextSize;
@@ -105,32 +82,17 @@ const NoteCard = ({
 		}
 	};
 
-	const textAreaInputHandler = (): void => {
+	const editBody = (body: string): void => {
 		autoGrow(textAreaRef);
-		fitNoteHeightToContent();
-		scheduleBodySave();
-	};
 
-	const deleteButtonHandler = (): void => {
-		cancelPendingBodySave();
-		setIsLeaving(true);
-	};
+		if (window.matchMedia(NotesStackedLayoutQuery).matches) {
+			onEdit(note.$id, { body });
 
-	const cardAnimationEndHandler = (
-		animationEvent: React.AnimationEvent<HTMLDivElement>
-	): void => {
-		const hasLeaveAnimationEnded =
-			isLeaving && animationEvent.target === animationEvent.currentTarget;
-
-		if (!hasLeaveAnimationEnded) {
 			return;
 		}
 
-		onDelete(note.$id).then((isDeleted) => {
-			if (!isDeleted) {
-				setIsLeaving(false);
-			}
-		});
+		fitNoteHeightToContent();
+		onEdit(note.$id, { body, size: latestSizeRef.current });
 	};
 
 	const mouseMoveListener = (mouseEvent: MouseEvent): void => {
@@ -165,7 +127,8 @@ const NoteCard = ({
 		hasMovedWhileDragging.current = false;
 
 		if (hasDroppedAfterMoving) {
-			saveChanges({ position: latestPositionRef.current });
+			onEdit(note.$id, { position: latestPositionRef.current });
+			onSave(note.$id);
 		}
 	};
 
@@ -205,7 +168,8 @@ const NoteCard = ({
 		);
 
 		if (hasResized) {
-			saveChanges({ size: latestSizeRef.current });
+			onEdit(note.$id, { size: latestSizeRef.current });
+			onSave(note.$id);
 		}
 	};
 
@@ -259,7 +223,6 @@ const NoteCard = ({
 		return () => {
 			document.removeEventListener("mousemove", mouseMoveListener);
 			document.removeEventListener("mouseup", mouseUpListener);
-			flushPendingBodySave();
 		};
 	}, []);
 
@@ -274,49 +237,90 @@ const NoteCard = ({
 	}, [noteSize.width]);
 
 	useEffect(() => {
+		if (isForegrounded && cardRef.current) {
+			setZIndex(cardRef.current);
+		}
+
 		if (autoFocus) {
 			textAreaRef.current?.focus();
 		}
-	}, []);
+	}, [autoFocus, isForegrounded]);
 
 	return (
 		<div
 			ref={cardRef}
-			className={clsx(style.card, isLeaving && style.cardLeaving)}
+			className={style.card}
+			role="group"
+			aria-label={note.title.trim() || t("untitled")}
 			style={{
 				height: noteSize.height,
 				left: notePosition.x,
 				top: notePosition.y,
 				width: noteSize.width,
 			}}
-			onAnimationEnd={cardAnimationEndHandler}
+			onFocusCapture={() => {
+				if (cardRef.current) {
+					setZIndex(cardRef.current);
+				}
+			}}
 		>
 			<div
 				className={clsx(style.header, style[note.color])}
 				ref={headerRef}
 				onMouseDown={mouseDownEvent}
 			>
-				<button
-					type="button"
-					className={style.deleteButton}
-					aria-label="Delete note"
-					onMouseDown={(mouseEvent) => mouseEvent.stopPropagation()}
-					onClick={deleteButtonHandler}
+				<span aria-hidden="true" className={style.dragGrip}>
+					<DotsThreeVertical width={14} height={14} />
+				</span>
+				<div
+					className={style.titleControl}
+					onMouseDown={(event) => event.stopPropagation()}
 				>
-					<Trash width={16} height={16} />
-				</button>
-
-				{isSaving && <Loading width={16} height={16} />}
+					<Input
+						aria-label={t("noteTitle")}
+						className={style.titleInput}
+						disableMargin
+						ghost
+						maxLength={NoteTitleMaxLength}
+						placeholder={t("untitled")}
+						value={note.title}
+						onBlur={() => onSave(note.$id)}
+						onChange={(event) =>
+							onEdit(note.$id, { title: event.target.value })
+						}
+					/>
+				</div>
+				<div
+					className={style.headerActions}
+					onMouseDown={(event) => event.stopPropagation()}
+				>
+					<NoteColorPicker
+						color={note.color}
+						onChange={(color) => {
+							onEdit(note.$id, { color });
+							onSave(note.$id);
+						}}
+					/>
+					<Button
+						type="button"
+						className={style.headerButton}
+						aria-label={t("moveToTrash")}
+						title={t("moveToTrash")}
+						onClick={() => onDelete(note.$id)}
+					>
+						<Trash width={16} height={16} />
+					</Button>
+				</div>
 			</div>
 			<div ref={bodyRef} className={clsx(style.body, style[note.color])}>
 				<textarea
 					ref={textAreaRef}
+					aria-label={t("noteBody")}
 					className={clsx(style.textarea, style[note.color])}
-					defaultValue={noteBody}
-					onInput={textAreaInputHandler}
-					onBlur={flushPendingBodySave}
-					onFocus={() => (cardRef?.current ? setZIndex(cardRef.current) : null)}
-				></textarea>
+					value={note.body ?? ""}
+					onChange={(event) => editBody(event.target.value)}
+					onBlur={() => onSave(note.$id)}
+				/>
 			</div>
 			<div
 				aria-hidden="true"

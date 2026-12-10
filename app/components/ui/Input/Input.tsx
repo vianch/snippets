@@ -11,6 +11,7 @@ import {
 import styles from "./input.module.css";
 
 const Input = ({
+	"aria-label": ariaLabel,
 	autoComplete,
 	className = "",
 	cleanOnBlur = false,
@@ -79,6 +80,7 @@ const Input = ({
 			{Icon && <span className={styles.iconContainer}>{Icon}</span>}
 
 			<input
+				aria-label={ariaLabel}
 				className={`${styles.input} ${ghost ? styles.inputGhost : dark ? styles.inputDark : styles.inputLight} ${className}`}
 				type={type}
 				// Both were accepted as props but never reached the DOM, so callers

@@ -1,0 +1,39 @@
+{
+	"board": "Notes board",
+	"cancel": "Cancel",
+	"closeTrash": "Close Trash",
+	"colors": {
+		"blue": "Blue",
+		"green": "Green",
+		"purple": "Purple",
+		"yellow": "Yellow"
+	},
+	"deletePermanently": "Delete permanently",
+	"emptyTrash": "Empty Trash",
+	"emptyTrashDescription": "Permanently delete all notes in Trash? They cannot be recovered.",
+	"emptyTrashTitle": "Empty Trash?",
+	"errors": {
+		"create": "Could not create the note.",
+		"delete": "Could not move the note to Trash.",
+		"emptyTrash": "Could not empty Trash.",
+		"load": "Could not load your notes.",
+		"refreshTrash": "Trash was emptied, but the notes list could not be refreshed.",
+		"restore": "Could not restore the note.",
+		"save": "Could not save your changes. Try saving again."
+	},
+	"loading": "Loading notes",
+	"moveToTrash": "Move to Trash",
+	"moveToTrashDescription": "You can restore this note from Trash.",
+	"moveToTrashTitle": "Move this note to Trash?",
+	"newNote": "New note",
+	"noteBody": "Note body",
+	"noteColor": "Note color",
+	"noteTitle": "Note title",
+	"notesSaved": "Notes saved.",
+	"restore": "Restore {{title}}",
+	"retry": "Try again",
+	"save": "Save",
+	"trash": "Trash",
+	"trashEmpty": "Trash is empty.",
+	"untitled": "Untitled note"
+}

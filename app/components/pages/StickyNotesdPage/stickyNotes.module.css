@@ -76,7 +76,7 @@
 	font-size: var(--tiny-font-size);
 }
 
-.newNoteButton {
+.toolbarButton {
 	align-items: center;
 	display: inline-flex;
 	gap: 0.5rem;
@@ -97,5 +97,29 @@
 		flex-direction: column;
 		gap: 1.25rem;
 		padding: 1.25rem 1rem;
+	}
+}
+
+.loadStatus {
+	align-self: center;
+	color: var(--foreground-color);
+	margin: 2rem 1rem;
+	text-align: center;
+}
+
+@media (width <= 768px) {
+	.shortcutHint {
+		display: none;
+	}
+}
+
+@media (width <= 24rem) {
+	.topBar {
+		padding-inline: 0.5rem;
+	}
+
+	.toolbarButton {
+		gap: 0.25rem;
+		padding-inline: 0.5rem;
 	}
 }

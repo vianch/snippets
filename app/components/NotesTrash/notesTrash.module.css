@@ -1,0 +1,140 @@
+.drawer {
+	background: var(--bg-color-dark);
+	border: 0;
+	border-inline-start: 1px solid var(--border-color);
+	box-shadow: var(--card-shadow-hover);
+	color: var(--foreground-color);
+	height: 100%;
+	inset: 0 0 0 auto;
+	margin: 0;
+	max-height: none;
+	max-width: 100%;
+	padding: 0;
+	width: min(100%, 23rem);
+}
+
+.drawer::backdrop {
+	background: rgb(0 0 0 / 35%);
+}
+
+.drawer[open] {
+	animation: reveal var(--duration-base) var(--ease-fluid) both;
+}
+
+.sidebar {
+	display: grid;
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	height: 100%;
+}
+
+.header,
+.footer {
+	padding: 1rem;
+}
+
+.header {
+	align-items: center;
+	border-bottom: 1px solid var(--border-color);
+	display: flex;
+	justify-content: space-between;
+}
+
+.title {
+	font-size: var(--big-font-size);
+	margin: 0;
+}
+
+.list {
+	display: grid;
+	align-content: start;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.5rem;
+	list-style: none;
+	margin: 0;
+	overflow: auto;
+	padding: 1rem;
+}
+
+.item {
+	align-items: center;
+	background: var(--bg-color);
+	border: 1px solid var(--border-color);
+	border-radius: var(--border-radius-md);
+	display: flex;
+	gap: 0.75rem;
+	justify-content: space-between;
+	padding: 0.75rem;
+}
+
+.preview {
+	min-width: 0;
+}
+
+.noteTitle,
+.excerpt {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.noteTitle {
+	display: block;
+	font-size: var(--small-font-size);
+}
+
+.excerpt,
+.empty {
+	color: var(--gray-color);
+	font-size: var(--small-font-size);
+}
+
+.excerpt {
+	margin: 0.25rem 0 0;
+}
+
+.empty {
+	align-self: start;
+	margin: 1rem;
+	padding: 1rem;
+	text-align: center;
+}
+
+.footer {
+	border-top: 1px solid var(--border-color);
+}
+
+.iconButton,
+.emptyButton {
+	align-items: center;
+	display: inline-flex;
+	flex: none;
+	justify-content: center;
+	min-height: 2.75rem;
+	min-width: 2.75rem;
+}
+
+.emptyButton {
+	border-color: var(--red-color);
+	color: var(--red-color);
+	gap: 0.5rem;
+	width: 100%;
+}
+
+@keyframes reveal {
+	from {
+		opacity: 0;
+		transform: translateX(1rem);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.drawer[open] {
+		animation: none;
+	}
+}
+
+.error {
+	color: var(--red-color);
+	font-size: var(--small-font-size);
+	margin: 0 0 0.75rem;
+}
