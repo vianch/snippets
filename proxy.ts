@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import createSupabaseServerClient from "@/lib/supabase/server";
-import { MfaAssuranceLevel } from "@/lib/constants/mfa";
 import { NotesRoutePath } from "@/lib/constants/notes";
 import {
 	AdminRoutePath,
 	AppRole,
 	NonAdminRedirectPath,
 } from "@/lib/constants/roles";
+import isMfaVerificationRequired from "@/lib/supabase/isMfaVerificationRequired";
 import { resolveUserRole } from "@/lib/supabase/roles";
 
 export async function proxy(
@@ -28,33 +28,15 @@ export async function proxy(
 		request.nextUrl.pathname === AdminRoutePath ||
 		request.nextUrl.pathname.startsWith(`${AdminRoutePath}/`);
 
-	// A session that still needs to step up to aal2 has not finished the MFA
-	// challenge yet. It must stay on /login to complete verification and must
-	// not reach a protected route.
-	const isMfaPending = await (async (): Promise<boolean> => {
-		if (!user) {
-			return false;
-		}
+	const isMfaPending =
+		user && (await isMfaVerificationRequired(supabase, user));
 
-		const { data: assuranceLevel } =
-			await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-
-		return Boolean(
-			assuranceLevel &&
-			assuranceLevel.currentLevel === MfaAssuranceLevel.Aal1 &&
-			assuranceLevel.nextLevel === MfaAssuranceLevel.Aal2
-		);
-	})();
-
-	// Admin route guard. The role is read from the JWT claim (set by the custom
-	// access token hook) with a database fallback — see resolveUserRole. Any
-	// non-admin, unauthenticated, or MFA-pending request is bounced to /snippets.
 	if (isAdminPath) {
 		if (!user || isMfaPending) {
 			return NextResponse.redirect(new URL(NonAdminRedirectPath, request.url));
 		}
 
-		const role = await resolveUserRole(supabase, user.id);
+		const role = await resolveUserRole(supabase, user);
 
 		if (role !== AppRole.Admin) {
 			return NextResponse.redirect(new URL(NonAdminRedirectPath, request.url));

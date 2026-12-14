@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 
 import { SnippetState } from "@/lib/constants/core";
@@ -7,22 +8,20 @@ import {
 	SnippetColumns,
 	SnippetTableName,
 } from "@/lib/constants/storage.constants";
-import { HttpStatusCode } from "@/lib/constants/ui.constants";
 import { loadActiveConfig } from "@/lib/storage/config.server";
 import { buildSqlDump, buildSqliteFile } from "@/lib/storage/server/export";
 import { runWithServerStorage } from "@/lib/storage/server/resolve";
-import createSupabaseAdminClient from "@/lib/supabase/admin";
-import createSupabaseServerClient from "@/lib/supabase/server";
+import requireVerifiedSession from "@/lib/supabase/requireVerifiedSession";
 
 const fetchSnippets = async (
 	config: StorageConfig,
+	supabase: SupabaseClient,
 	userId: UUID
 ): Promise<Snippet[]> => {
 	if (ServerSideBackends.includes(config.backend)) {
 		return runWithServerStorage(config, (storage) => storage.list(userId));
 	}
 
-	const supabase = createSupabaseAdminClient();
 	const { data } = await supabase
 		.from(SnippetTableName)
 		.select(SnippetColumns)
@@ -33,16 +32,14 @@ const fetchSnippets = async (
 };
 
 export const GET = async (request: NextRequest): Promise<NextResponse> => {
-	const { supabase } = await createSupabaseServerClient(request);
 	const {
-		data: { user },
-	} = await supabase.auth.getUser();
+		error: sessionError,
+		supabase,
+		user,
+	} = await requireVerifiedSession(request);
 
-	if (!user) {
-		return NextResponse.json(
-			{ error: "Unauthorized" },
-			{ status: HttpStatusCode.Unauthorized }
-		);
+	if (sessionError) {
+		return sessionError;
 	}
 
 	const config = await loadActiveConfig();
@@ -51,7 +48,7 @@ export const GET = async (request: NextRequest): Promise<NextResponse> => {
 		request.nextUrl.searchParams.get("format") === ExportFormat.Sql
 			? ExportFormat.Sql
 			: ExportFormat.Sqlite;
-	const snippets = await fetchSnippets(config, user.id as UUID);
+	const snippets = await fetchSnippets(config, supabase, user.id as UUID);
 
 	if (format === ExportFormat.Sql) {
 		return new NextResponse(buildSqlDump(snippets), {

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { HttpStatusCode } from "@/lib/constants/ui.constants";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
+import isMfaVerificationRequired from "@/lib/supabase/isMfaVerificationRequired";
 import createSupabaseServerClient from "@/lib/supabase/server";
 import {
 	consumeRecoveryCode,
@@ -26,6 +27,13 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
 		return NextResponse.json(
 			{ error: "Unauthorized" },
 			{ status: HttpStatusCode.Unauthorized }
+		);
+	}
+
+	if (!(await isMfaVerificationRequired(supabase, user))) {
+		return NextResponse.json(
+			{ error: "No two-factor challenge is pending" },
+			{ status: HttpStatusCode.Forbidden }
 		);
 	}
 

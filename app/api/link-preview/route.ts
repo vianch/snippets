@@ -2,24 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { HttpStatusCode } from "@/lib/constants/ui.constants";
 import fetchLinkPreview from "@/lib/linkPreview/fetchLinkPreview.server";
-import createSupabaseServerClient from "@/lib/supabase/server";
+import requireVerifiedSession from "@/lib/supabase/requireVerifiedSession";
 
 // Authenticated proxy for link-preview metadata. Never forwards upstream
 // error text to the client — every failure collapses to the same generic
 // message so this cannot be used to probe internal network responses.
-export const GET = async (
-	request: NextRequest
-): Promise<NextResponse<LinkPreviewData | LinkPreviewErrorResponse>> => {
-	const { supabase } = await createSupabaseServerClient(request);
-	const {
-		data: { user },
-	} = await supabase.auth.getUser();
+export const GET = async (request: NextRequest): Promise<NextResponse> => {
+	const { error: sessionError } = await requireVerifiedSession(request);
 
-	if (!user) {
-		return NextResponse.json(
-			{ error: "Unauthorized" },
-			{ status: HttpStatusCode.Unauthorized }
-		);
+	if (sessionError) {
+		return sessionError;
 	}
 
 	const requestedUrl = request.nextUrl.searchParams.get("url");

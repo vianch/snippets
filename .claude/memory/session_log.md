@@ -36,3 +36,9 @@ type: project
 
 - Added `/snippets?id={snippetId}` synchronization for snippet selection, direct URL loading, view changes, deletion fallbacks, and successful saves.
 - New unsaved snippets clear the query parameter and only receive a deep-link URL after persistence succeeds.
+
+## 2026-12-14 — Security audit
+
+- Protected APIs now require MFA for enrolled accounts. Administrator authorization reads the current database role.
+- The December 2026 Supabase migrations require an ordered rollout documented in `supabase/README.md`.
+- The dependency audit covers the full pnpm lockfile through `pnpm run audit`.

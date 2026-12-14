@@ -15,7 +15,7 @@ import { AppRole } from "@/lib/constants/roles";
 import { ThemeNames } from "@/lib/config/themes";
 import { logger } from "@/lib/logger/logger";
 import createSupabaseAdminClient from "@/lib/supabase/admin";
-import { isDemoAccount } from "@/lib/supabase/adminGuard";
+import { isUserEmailDemo } from "@/utils/account.utils";
 import { fetchRoleMap, setUserRole } from "@/lib/supabase/roles";
 
 const readMetaString = (
@@ -47,7 +47,7 @@ const toAdminUser = (user: User, role: AppRole): AdminUser => {
 		createdAt: user.created_at,
 		email,
 		id: user.id,
-		isDemo: isDemoAccount(email),
+		isDemo: isUserEmailDemo(email),
 		isDisabled: isUserBanned(user),
 		lastSignInAt: user.last_sign_in_at ?? null,
 		role,

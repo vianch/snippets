@@ -29,12 +29,11 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
 		);
 	}
 
-	const { data: assuranceLevel } =
-		await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+	const { data: verifiedToken } = await supabase.auth.getClaims();
 
 	if (
-		!assuranceLevel ||
-		assuranceLevel.currentLevel !== MfaAssuranceLevel.Aal2
+		verifiedToken?.claims.sub !== user.id ||
+		verifiedToken.claims.aal !== MfaAssuranceLevel.Aal2
 	) {
 		return NextResponse.json(
 			{ error: "Two-factor verification required" },
@@ -52,5 +51,8 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
 		);
 	}
 
-	return NextResponse.json({ codes: plainCodes });
+	return NextResponse.json(
+		{ codes: plainCodes },
+		{ headers: { "Cache-Control": "no-store" } }
+	);
 };

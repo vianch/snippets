@@ -1,22 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { HttpStatusCode } from "@/lib/constants/ui.constants";
 import { loadActiveConfig } from "@/lib/storage/config.server";
-import createSupabaseServerClient from "@/lib/supabase/server";
+import requireVerifiedSession from "@/lib/supabase/requireVerifiedSession";
 
 // Returns only the active backend *type* (no secrets) so the client facade can
 // decide whether to run an op locally (Supabase) or via the server.
 export const GET = async (request: NextRequest): Promise<NextResponse> => {
-	const { supabase } = await createSupabaseServerClient(request);
-	const {
-		data: { user },
-	} = await supabase.auth.getUser();
+	const { error: sessionError } = await requireVerifiedSession(request);
 
-	if (!user) {
-		return NextResponse.json(
-			{ error: "Unauthorized" },
-			{ status: HttpStatusCode.Unauthorized }
-		);
+	if (sessionError) {
+		return sessionError;
 	}
 
 	const config = await loadActiveConfig();

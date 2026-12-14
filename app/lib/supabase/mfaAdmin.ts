@@ -1,7 +1,5 @@
 import { createHash, randomInt } from "crypto";
 
-import { logger } from "@/lib/logger/logger";
-import createSupabaseAdminClient from "@/lib/supabase/admin";
 import {
 	MfaFactorType,
 	RecoveryCodeAlphabet,
@@ -9,6 +7,8 @@ import {
 	RecoveryCodeLength,
 	RecoveryCodeMetadataKey,
 } from "@/lib/constants/mfa";
+import { logger } from "@/lib/logger/logger";
+import createSupabaseAdminClient from "@/lib/supabase/admin";
 
 const hashRecoveryCode = (code: string): string =>
 	createHash("sha256").update(code).digest("hex");
@@ -17,22 +17,6 @@ const buildRecoveryCode = (): string =>
 	Array.from({ length: RecoveryCodeLength }, () =>
 		RecoveryCodeAlphabet.charAt(randomInt(RecoveryCodeAlphabet.length))
 	).join("");
-
-const readStoredHashes = (appMetadata: unknown): string[] => {
-	if (!appMetadata || typeof appMetadata !== "object") {
-		return [];
-	}
-
-	const stored = (appMetadata as Record<string, unknown>)[
-		RecoveryCodeMetadataKey
-	];
-
-	if (!Array.isArray(stored)) {
-		return [];
-	}
-
-	return stored.filter((hash): hash is string => typeof hash === "string");
-};
 
 export const generateRecoveryCodes = (): {
 	hashes: string[];
@@ -64,39 +48,32 @@ export const consumeRecoveryCode = async (
 	code: string
 ): Promise<boolean> => {
 	const admin = createSupabaseAdminClient();
-	const { data, error } = await admin.auth.admin.getUserById(userId);
+	const { data: wasConsumed, error } = await admin.rpc(
+		"consume_mfa_recovery_code",
+		{
+			target_user_id: userId,
+			submitted_hash: hashRecoveryCode(code),
+		}
+	);
 
-	if (error || !data?.user) {
-		logger.error(error ?? "consumeRecoveryCode: user not found", {
-			source: "consumeRecoveryCode",
-		});
+	if (error) {
+		logger.error(error, { source: "consumeRecoveryCode" });
 
 		return false;
 	}
 
-	const storedHashes = readStoredHashes(data.user.app_metadata);
-	const submittedHash = hashRecoveryCode(code);
-
-	if (!storedHashes.includes(submittedHash)) {
-		return false;
-	}
-
-	const remainingHashes = storedHashes.filter((hash) => hash !== submittedHash);
-
-	await admin.auth.admin.updateUserById(userId, {
-		app_metadata: { [RecoveryCodeMetadataKey]: remainingHashes },
-	});
-
-	return true;
+	return wasConsumed === true;
 };
 
 export const deleteUserMfaFactors = async (
 	userId: string
 ): Promise<{ error: string | null }> => {
 	const admin = createSupabaseAdminClient();
-	const { data, error } = await admin.auth.admin.mfa.listFactors({ userId });
+	const { data: factorList, error } = await admin.auth.admin.mfa.listFactors({
+		userId,
+	});
 
-	if (error || !data) {
+	if (error || !factorList) {
 		logger.error(error ?? "Could not list factors", {
 			source: "deleteUserMfaFactors",
 		});
@@ -104,13 +81,15 @@ export const deleteUserMfaFactors = async (
 		return { error: error?.message ?? "Could not list factors" };
 	}
 
-	await Promise.all(
-		data.factors
+	const factorRemovals = await Promise.all(
+		factorList.factors
 			.filter((factor) => factor.factor_type === MfaFactorType.Totp)
 			.map((factor) =>
 				admin.auth.admin.mfa.deleteFactor({ id: factor.id, userId })
 			)
 	);
 
-	return { error: null };
+	const failedRemoval = factorRemovals.find((removal) => removal.error);
+
+	return { error: failedRemoval?.error?.message ?? null };
 };

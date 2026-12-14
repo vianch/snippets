@@ -7,11 +7,16 @@ import {
 	saveActiveConfig,
 } from "@/lib/storage/config.server";
 import { isStorageSecretConfigured } from "@/lib/storage/crypto.server";
-import { rejectDemoActor, requireAdmin } from "@/lib/supabase/adminGuard";
+import { requireAdmin } from "@/lib/supabase/adminGuard";
 
 // Connection secrets are never returned to the client. The admin sees which
 // fields are set (blanked) and re-enters secrets to change them.
-const SecretKeys: (keyof StorageConnection)[] = ["authToken", "password"];
+const SecretKeys: (keyof StorageConnection)[] = [
+	"authToken",
+	"connectionString",
+	"password",
+	"url",
+];
 
 const maskConnection = (connection: StorageConnection): StorageConnection => {
 	const masked: StorageConnection = { ...connection };
@@ -58,12 +63,6 @@ export const PUT = async (request: NextRequest): Promise<NextResponse> => {
 
 	if (guard.error) {
 		return guard.error;
-	}
-
-	const demoBlock = rejectDemoActor(guard.user);
-
-	if (demoBlock) {
-		return demoBlock;
 	}
 
 	if (!isStorageSecretConfigured()) {

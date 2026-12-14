@@ -30,14 +30,15 @@ export const connectOpenAiCompatible = async (
 			stream: true,
 			messages: [{ role: UserRole.System, content: systemPrompt }, ...messages],
 		}),
+		redirect: "error",
 		signal: abortSignal,
 	});
 
 	if (!response.ok) {
-		const errorData = await response.json().catch(() => ({}));
+		await response.body?.cancel();
 
 		throw new Error(
-			errorData?.error?.message || `${providerLabel} API request failed`
+			`${providerLabel} API request failed (HTTP ${response.status})`
 		);
 	}
 

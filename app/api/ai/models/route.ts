@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import fetchOllama from "@/lib/ai/providers/fetchOllama";
+
 import {
 	anthropicVersion,
 	AiProviderId,
 	defaultNvidiaModel,
 	defaultOllamaUrl,
 	ollamaCloudUrl,
+	ollamaTimeout,
 	openAiBaseUrl,
 	openAiExcludedPrefixes,
 	openRouterAppTitle,
@@ -14,12 +17,13 @@ import {
 	openRouterRefererUrl,
 } from "@/lib/constants/ai";
 import { HttpStatusCode } from "@/lib/constants/ui.constants";
-import createSupabaseServerClient from "@/lib/supabase/server";
+import requireVerifiedSession from "@/lib/supabase/requireVerifiedSession";
 import { isSafeRemoteUrl } from "@/utils/url.utils";
 
 const fetchOllamaModels = async (
 	baseUrl: string,
-	apiKey?: string
+	apiKey: string,
+	isUserConfigured: boolean
 ): Promise<string[]> => {
 	const headers: Record<string, string> = {};
 
@@ -27,10 +31,17 @@ const fetchOllamaModels = async (
 		headers["Authorization"] = `Bearer ${apiKey}`;
 	}
 
-	const response = await fetch(`${baseUrl}/api/tags`, { headers });
+	const response = await fetchOllama(
+		baseUrl,
+		"/api/tags",
+		{ headers, signal: AbortSignal.timeout(ollamaTimeout) },
+		isUserConfigured
+	);
 
 	if (!response.ok) {
-		throw new Error(`Failed to fetch models from ${baseUrl}`);
+		await response.body?.cancel();
+
+		throw new Error("Failed to fetch Ollama models");
 	}
 
 	const data = await response.json();
@@ -40,6 +51,7 @@ const fetchOllamaModels = async (
 
 const fetchClaudeModels = async (apiKey: string): Promise<string[]> => {
 	const response = await fetch("https://api.anthropic.com/v1/models", {
+		redirect: "error",
 		headers: {
 			"x-api-key": apiKey,
 			"anthropic-version": anthropicVersion,
@@ -62,24 +74,18 @@ const fetchOpenAiCompatibleModels = async (
 	excludedPrefixes: readonly string[] = []
 ): Promise<string[]> => {
 	const response = await fetch(`${baseUrl}/models`, {
+		redirect: "error",
 		headers: {
 			Authorization: `Bearer ${apiKey}`,
 		},
 	});
 
 	if (!response.ok) {
-		const errorData = await response.json().catch(() => ({}));
+		await response.body?.cancel();
 
-		const rawMessage: string =
-			errorData?.error?.message ||
-			`${providerLabel} API error ${response.status}`;
-		const trimmed = rawMessage
-			.replace(/:\s+sk-\S+/, "")
-			.replace(/:\s+nvapi-\S+/, "")
-			.split(". ")[0]
-			.trim();
-
-		throw new Error(trimmed);
+		throw new Error(
+			`${providerLabel} model list request failed (HTTP ${response.status})`
+		);
 	}
 
 	const data = await response.json();
@@ -102,7 +108,10 @@ const fetchOpenRouterModels = async (apiKey: string): Promise<string[]> => {
 		headers["Authorization"] = `Bearer ${apiKey}`;
 	}
 
-	const response = await fetch(`${openRouterBaseUrl}/models`, { headers });
+	const response = await fetch(`${openRouterBaseUrl}/models`, {
+		headers,
+		redirect: "error",
+	});
 
 	if (!response.ok) {
 		throw new Error(`OpenRouter API error ${response.status}`);
@@ -123,16 +132,10 @@ const fetchOpenRouterModels = async (apiKey: string): Promise<string[]> => {
 };
 
 export const GET = async (request: NextRequest): Promise<NextResponse> => {
-	const { supabase } = await createSupabaseServerClient(request);
-	const {
-		data: { user },
-	} = await supabase.auth.getUser();
+	const { error: sessionError } = await requireVerifiedSession(request);
 
-	if (!user) {
-		return NextResponse.json(
-			{ error: "Unauthorized" },
-			{ status: HttpStatusCode.Unauthorized }
-		);
+	if (sessionError) {
+		return sessionError;
 	}
 
 	const provider =
@@ -220,16 +223,24 @@ export const GET = async (request: NextRequest): Promise<NextResponse> => {
 		: headerApiKey || process.env.OLLAMA_API_KEY || "";
 
 	try {
-		const models = await fetchOllamaModels(ollamaUrl, ollamaApiKey);
+		const models = await fetchOllamaModels(
+			ollamaUrl,
+			ollamaApiKey,
+			Boolean(requestedOllamaUrl)
+		);
 
 		return NextResponse.json({ models });
 	} catch (_error) {
 		// Custom URL failed
 	}
 
-	if (ollamaApiKey && ollamaUrl !== ollamaCloudUrl) {
+	if (!requestedOllamaUrl && ollamaApiKey && ollamaUrl !== ollamaCloudUrl) {
 		try {
-			const models = await fetchOllamaModels(ollamaCloudUrl, ollamaApiKey);
+			const models = await fetchOllamaModels(
+				ollamaCloudUrl,
+				ollamaApiKey,
+				false
+			);
 
 			return NextResponse.json({ models });
 		} catch (_error) {

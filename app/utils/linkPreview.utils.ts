@@ -3,7 +3,6 @@ import {
 	LinkPreviewHeadClosingPattern,
 	LinkPreviewHostnameSeparator,
 	LinkPreviewImageExtensionPattern,
-	LinkPreviewIpv4MappedPattern,
 	LinkPreviewMetaDescriptionPattern,
 	LinkPreviewOgDescriptionPattern,
 	LinkPreviewOgImagePattern,
@@ -12,13 +11,6 @@ import {
 	LinkPreviewSchemePattern,
 	LinkPreviewTitleTagPattern,
 } from "@/lib/constants/linkPreview.constants";
-import {
-	BlockedHostnames,
-	BlockedHostnameSuffixes,
-	PrivateIpv4Pattern,
-	PrivateIpv6Pattern,
-} from "@/lib/constants/network";
-
 import { escapeHtml } from "@/utils/string.utils";
 
 // Normalizes the href of a markdown link into the https URL a preview can be
@@ -89,38 +81,6 @@ const resolveHttpsImageUrl = (
 	} catch {
 		return null;
 	}
-};
-
-// Textual private/loopback/link-local checks. Callers resolving a hostname
-// via DNS must run this against every resolved address, not the hostname.
-const isPrivateIpAddress = (address: string): boolean => {
-	const normalized = address.toLowerCase();
-	const mappedMatch = LinkPreviewIpv4MappedPattern.exec(normalized);
-
-	if (mappedMatch) {
-		const mappedSuffix = normalized.slice(mappedMatch[0].length);
-
-		// Only the dotted-decimal mapped form can be checked against the IPv4
-		// pattern; an unrecognised (e.g. hex) suffix is blocked conservatively.
-		return (
-			PrivateIpv4Pattern.test(`${mappedSuffix}.`) || !/^\d/.test(mappedSuffix)
-		);
-	}
-
-	return (
-		PrivateIpv4Pattern.test(`${normalized}.`) ||
-		PrivateIpv6Pattern.test(normalized)
-	);
-};
-
-const isBlockedHostname = (hostname: string): boolean => {
-	const normalized = hostname.toLowerCase();
-
-	if (BlockedHostnames.includes(normalized)) {
-		return true;
-	}
-
-	return BlockedHostnameSuffixes.some((suffix) => normalized.endsWith(suffix));
 };
 
 const extractHeadHtml = (html: string): string => {
@@ -206,7 +166,5 @@ export {
 	buildLinkCardMarkup,
 	extractLinkPreviewFromHead,
 	hasImageExtension,
-	isBlockedHostname,
-	isPrivateIpAddress,
 	normalizeLinkPreviewUrl,
 };

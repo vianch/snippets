@@ -108,13 +108,14 @@ The application runs at [http://localhost:3000](http://localhost:3000). Supabase
 
 ## Commands
 
-| Command          | Purpose                                        |
-| ---------------- | ---------------------------------------------- |
-| `pnpm dev`       | Start the Next.js development server           |
-| `pnpm build`     | Sync pet assets and create a production build  |
-| `pnpm start`     | Serve a production build                       |
-| `pnpm pets:sync` | Synchronize pet catalog assets                 |
-| `pnpm lint`      | Run ESLint, Stylelint, and Prettier with fixes |
+| Command          | Purpose                                                      |
+| ---------------- | ------------------------------------------------------------ |
+| `pnpm dev`       | Start the Next.js development server                         |
+| `pnpm build`     | Sync pet assets and create a production build                |
+| `pnpm run audit` | Check the full dependency lockfile for known vulnerabilities |
+| `pnpm start`     | Serve a production build                                     |
+| `pnpm pets:sync` | Synchronize pet catalog assets                               |
+| `pnpm lint`      | Run ESLint, Stylelint, and Prettier with fixes               |
 
 The current package scripts do not define a test or typecheck command. Focused check scripts exist under `scripts/` for table and pet utilities. `pnpm init` is a destructive reset script that removes dependencies and lockfiles; use `pnpm install` for normal setup.
 

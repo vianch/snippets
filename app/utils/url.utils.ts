@@ -1,61 +1,24 @@
-import {
-	AllowedRemoteUrlProtocols,
-	BlockedHostnames,
-	BlockedHostnameSuffixes,
-	PrivateIpv4Pattern,
-	PrivateIpv6Pattern,
-} from "@/lib/constants/network";
+import { LinkPreviewAllowedProtocol } from "@/lib/constants/linkPreview.constants";
 
-const stripIpv6Brackets = (hostname: string): string =>
-	hostname.startsWith("[") && hostname.endsWith("]")
-		? hostname.slice(1, -1)
-		: hostname;
-
-// Guard for server-side fetches against user-supplied URLs. Blocks non-HTTP
-// schemes and hosts that resolve to loopback / private / link-local ranges.
-// Note: this validates the literal host only — it does not resolve DNS, so a
-// public hostname that resolves to a private IP (DNS rebinding) is not caught
-// here. Pair with not forwarding server credentials to user-supplied URLs.
+/**
+ * Validates the shape of a user-configured HTTPS endpoint.
+ * @param rawUrl - the configured base URL
+ * @returns whether the URL can be used as an HTTPS base without embedded credentials
+ */
 const isSafeRemoteUrl = (rawUrl: string): boolean => {
-	if (!rawUrl) {
-		return false;
-	}
-
-	let parsed: URL;
-
 	try {
-		parsed = new URL(rawUrl);
+		const parsed = new URL(rawUrl);
+
+		return (
+			parsed.protocol === LinkPreviewAllowedProtocol &&
+			!parsed.username &&
+			!parsed.password &&
+			!parsed.search &&
+			!parsed.hash
+		);
 	} catch {
 		return false;
 	}
-
-	if (!AllowedRemoteUrlProtocols.includes(parsed.protocol)) {
-		return false;
-	}
-
-	const hostname = stripIpv6Brackets(parsed.hostname).toLowerCase();
-
-	if (!hostname) {
-		return false;
-	}
-
-	if (BlockedHostnames.includes(hostname)) {
-		return false;
-	}
-
-	if (BlockedHostnameSuffixes.some((suffix) => hostname.endsWith(suffix))) {
-		return false;
-	}
-
-	if (PrivateIpv4Pattern.test(hostname)) {
-		return false;
-	}
-
-	if (PrivateIpv6Pattern.test(hostname)) {
-		return false;
-	}
-
-	return true;
 };
 
 export { isSafeRemoteUrl };
