@@ -27,6 +27,9 @@ alter table public.snippet enable row level security;
 
 drop policy if exists "Anyone can read public snippets" on public.snippet;
 drop policy if exists "Users can read own or public snippets" on public.snippet;
+drop policy if exists snippet_read_owner on public.snippet;
+drop policy if exists snippet_owner_only on public.snippet;
+drop policy if exists snippet_verified_session on public.snippet;
 
 create policy snippet_read_owner
 	on public.snippet
@@ -46,6 +49,9 @@ create policy snippet_verified_session
 	to authenticated
 	using ((select snippets_private.has_verified_session()))
 	with check ((select snippets_private.has_verified_session()));
+
+drop policy if exists snippet_version_parent_owner_only on public.snippet_version;
+drop policy if exists snippet_version_verified_session on public.snippet_version;
 
 create policy snippet_version_parent_owner_only
 	on public.snippet_version
@@ -76,6 +82,8 @@ create policy snippet_version_verified_session
 	using ((select snippets_private.has_verified_session()))
 	with check ((select snippets_private.has_verified_session()));
 
+drop policy if exists note_verified_session on public.note;
+
 create policy note_verified_session
 	on public.note
 	as restrictive
@@ -95,6 +103,7 @@ drop policy if exists "Admins insert roles" on public.user_roles;
 drop policy if exists "Admins update roles" on public.user_roles;
 drop policy if exists "Admins delete roles" on public.user_roles;
 drop policy if exists "Read own role or admin reads all" on public.user_roles;
+drop policy if exists user_roles_read_owner on public.user_roles;
 
 create policy user_roles_read_owner
 	on public.user_roles
