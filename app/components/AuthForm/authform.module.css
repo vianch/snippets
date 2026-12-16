@@ -3,7 +3,7 @@
 }
 
 .mfaForm {
-	width: min(100%, 21rem);
+	width: min(calc(100% - 2rem), 21rem);
 }
 
 .button {

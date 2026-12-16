@@ -21,6 +21,7 @@
 }
 
 .digit {
+	box-sizing: border-box;
 	width: 100%;
 	height: clamp(2.875rem, 12vw, 3.375rem);
 	min-width: 0;
