@@ -29,12 +29,8 @@ type CodeEditorHeaderTypes = {
 	detailsAnchorRef: RefObject<HTMLButtonElement | null>;
 	tagList: string[];
 	hasVersions: boolean;
-	hideAiButton?: boolean;
-	isMobile: boolean;
 	showDetails: boolean;
 	showHistory: boolean;
-	isAiPanelVisible: boolean;
-	onToggleAiPanel: () => void;
 	onRemoveTag: (tag: string) => void;
 	onSave: () => void;
 	onSetLanguage: (language: string) => void;
@@ -52,12 +48,8 @@ const CodeEditorHeader = ({
 	detailsAnchorRef,
 	tagList,
 	hasVersions,
-	hideAiButton,
-	isMobile,
 	showDetails,
 	showHistory,
-	isAiPanelVisible,
-	onToggleAiPanel,
 	onRemoveTag,
 	onSave,
 	onSetLanguage,
@@ -182,12 +174,8 @@ const CodeEditorHeader = ({
 				<CodeEditorActionsMenu
 					currentSnippet={currentSnippet}
 					hasVersions={hasVersions}
-					hideAiButton={hideAiButton}
-					isMobile={isMobile}
 					isPublic={isPublic}
 					showHistory={showHistory}
-					isAiPanelVisible={isAiPanelVisible}
-					onToggleAiPanel={onToggleAiPanel}
 					onToggleHistory={onToggleHistory}
 					onTogglePublic={onTogglePublic}
 				/>

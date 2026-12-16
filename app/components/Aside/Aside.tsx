@@ -531,39 +531,33 @@ const Aside = ({
 						</section>
 					)}
 
-					{isLoading ? (
-						<section className={styles.section}>
-							<h2 className={`${styles.title} purple-color`}>
+					{(isLoading || tags?.length > 0) && (
+						<section
+							className={`${styles.section} ${isTagsExpanded && tags.length > AsideScrollThreshold ? styles.tagsSection : ""}`}
+						>
+							<button
+								type="button"
+								className={`${styles.title} ${styles.titleClickable} ${styles.titleToggle} purple-color`}
+								aria-expanded={isTagsExpanded}
+								onClick={toggleTagsExpansion}
+							>
 								<Bookmark className={styles.icon} width={18} height={18} />
 								Tags
-							</h2>
-							<SkeletonAsideTags />
-						</section>
-					) : (
-						tags?.length > 0 && (
-							<section
-								className={`${styles.section} ${isTagsExpanded && tags.length > AsideScrollThreshold ? styles.tagsSection : ""}`}
-							>
-								<button
-									type="button"
-									className={`${styles.title} ${styles.titleClickable} ${styles.titleToggle} purple-color`}
-									aria-expanded={isTagsExpanded}
-									onClick={toggleTagsExpansion}
-								>
-									<Bookmark className={styles.icon} width={18} height={18} />
-									Tags
-									<CaretDown
-										className={`${styles.caretIcon} ${isTagsExpanded ? styles.caretExpanded : styles.caretCollapsed}`}
-										width={12}
-										height={12}
-									/>
-								</button>
+								<CaretDown
+									className={`${styles.caretIcon} ${isTagsExpanded ? styles.caretExpanded : styles.caretCollapsed}`}
+									width={12}
+									height={12}
+								/>
+							</button>
 
-								<div
-									className={`${styles.collapse} ${isTagsExpanded ? styles.collapseOpen : ""}`}
-									inert={!isTagsExpanded}
-								>
-									<div className={styles.collapseInner}>
+							<div
+								className={`${styles.collapse} ${isTagsExpanded ? styles.collapseOpen : ""}`}
+								inert={!isTagsExpanded}
+							>
+								<div className={styles.collapseInner}>
+									{isLoading ? (
+										<SkeletonAsideTags />
+									) : (
 										<div
 											className={
 												tags.length > AsideScrollThreshold
@@ -577,10 +571,10 @@ const Aside = ({
 												onItemClicked={handlerTagClick}
 											/>
 										</div>
-									</div>
+									)}
 								</div>
-							</section>
-						)
+							</div>
+						</section>
 					)}
 				</div>
 

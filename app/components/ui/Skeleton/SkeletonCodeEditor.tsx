@@ -4,16 +4,22 @@ import { ReactElement } from "react";
 import Skeleton from "./Skeleton";
 
 /* Styles */
+import editorStyles from "@/components/CodeEditor/codeEditor.module.css";
 import styles from "./skeleton.module.css";
 
-const SkeletonCodeEditor = (): ReactElement => {
+type SkeletonCodeEditorProps = {
+	hasPreview: boolean;
+	hasToolbar: boolean;
+};
+
+const SkeletonCodeEditor = ({
+	hasPreview,
+	hasToolbar,
+}: SkeletonCodeEditorProps): ReactElement => {
 	return (
-		<div className={styles.editorContainer}>
-			{/* Mirrors CodeEditorHeader group for group: ★ / title / ⓘ on the left,
-			    the tag chip in the middle, and Select / Save / ⋯ pinned right. Sizes
-			    track --row-control-height so the row does not shift on hydration. */}
-			<div className={styles.editorHeader}>
-				<div className={styles.editorHeaderIdentity}>
+		<div aria-hidden="true">
+			<div className={editorStyles.header}>
+				<div className={editorStyles.headerIdentity}>
 					<Skeleton
 						width="var(--row-control-height)"
 						height="var(--row-control-height)"
@@ -31,7 +37,7 @@ const SkeletonCodeEditor = (): ReactElement => {
 					/>
 				</div>
 
-				<div className={styles.editorHeaderTags}>
+				<div className={editorStyles.headerTags}>
 					<Skeleton
 						width="5.5rem"
 						height="var(--row-control-height)"
@@ -39,7 +45,7 @@ const SkeletonCodeEditor = (): ReactElement => {
 					/>
 				</div>
 
-				<div className={styles.editorHeaderActions}>
+				<div className={editorStyles.headerActions}>
 					<Skeleton
 						width="6rem"
 						height="var(--row-control-height)"
@@ -51,7 +57,7 @@ const SkeletonCodeEditor = (): ReactElement => {
 						borderRadius="999px"
 					/>
 					<Skeleton
-						className={styles.editorHeaderMenu}
+						className={editorStyles.headerActionsMenu}
 						width="var(--row-control-height)"
 						height="var(--row-control-height)"
 						borderRadius="var(--border-radius-md)"
@@ -59,15 +65,37 @@ const SkeletonCodeEditor = (): ReactElement => {
 				</div>
 			</div>
 
-			<div className={styles.editorCode}>
-				<Skeleton width="60%" height="0.75rem" />
-				<Skeleton width="80%" height="0.75rem" />
-				<Skeleton width="45%" height="0.75rem" />
-				<Skeleton width="90%" height="0.75rem" />
-				<Skeleton width="35%" height="0.75rem" />
-				<Skeleton width="70%" height="0.75rem" />
-				<Skeleton width="55%" height="0.75rem" />
-				<Skeleton width="40%" height="0.75rem" />
+			<div className={styles.editorPanes}>
+				<div className={styles.editorBody}>
+					{hasToolbar && (
+						<div className={styles.editorToolbar}>
+							<Skeleton width="8rem" height="0.875rem" />
+							<Skeleton width="5rem" height="0.875rem" />
+						</div>
+					)}
+					<div className={styles.editorCode}>
+						<Skeleton width="60%" height="0.75rem" />
+						<Skeleton width="80%" height="0.75rem" />
+						<Skeleton width="45%" height="0.75rem" />
+						<Skeleton width="90%" height="0.75rem" />
+						<Skeleton width="35%" height="0.75rem" />
+						<Skeleton width="70%" height="0.75rem" />
+						<Skeleton width="55%" height="0.75rem" />
+						<Skeleton width="40%" height="0.75rem" />
+					</div>
+				</div>
+				{hasPreview && (
+					<div className={styles.editorPreview}>
+						<div className={styles.editorToolbar}>
+							<Skeleton width="4rem" height="0.75rem" />
+						</div>
+						<div className={styles.editorCode}>
+							<Skeleton width="54%" height="1.25rem" />
+							<Skeleton width="86%" height="0.75rem" />
+							<Skeleton width="72%" height="0.75rem" />
+						</div>
+					</div>
+				)}
 			</div>
 		</div>
 	);

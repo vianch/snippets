@@ -36,6 +36,8 @@
 
 .iconButton {
 	margin-left: auto;
+	flex-shrink: 0;
+	padding: 0;
 	width: 1.75rem;
 	height: 1.75rem;
 	display: grid;
@@ -48,6 +50,12 @@
 	transition:
 		background 0.12s ease,
 		color 0.12s ease;
+}
+
+@container (width < 10rem) {
+	.header {
+		flex-wrap: wrap;
+	}
 }
 
 .iconButton:hover {
