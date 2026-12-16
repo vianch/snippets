@@ -8,6 +8,8 @@ import ChatConversation from "@/components/Chat/ChatConversation/ChatConversatio
 import ChatEmptyState from "@/components/Chat/ChatEmptyState/ChatEmptyState";
 import SnippetPicker from "@/components/Chat/SnippetPicker/SnippetPicker";
 import useAiChat from "@/lib/hooks/useAiChat";
+import Button from "@/components/ui/Button/Button";
+import CloseSquare from "@/components/ui/icons/CloseSquare";
 import Plus from "@/components/ui/icons/Plus";
 import Sparkle from "@/components/ui/icons/Sparkle";
 
@@ -22,10 +24,11 @@ import { extractCodeBlockBody } from "@/utils/chat.utils";
 import styles from "./aiAssistantPanel.module.css";
 
 type AiAssistantPanelProps = {
+	closeLabel: string;
 	currentSnippet: CurrentSnippet | null;
 	allSnippets: Snippet[];
 	height?: string | number;
-	className?: string;
+	onClose?: () => void;
 	onCopyToSnippet?: (content: string) => void;
 	onReplaceSnippet?: (content: string) => void;
 	onSelectSnippet?: (snippetId: UUID | null) => void;
@@ -33,10 +36,11 @@ type AiAssistantPanelProps = {
 };
 
 const AiAssistantPanel = ({
+	closeLabel,
 	currentSnippet,
 	allSnippets,
 	height,
-	className = "",
+	onClose,
 	onCopyToSnippet,
 	onReplaceSnippet,
 	onSelectSnippet,
@@ -123,7 +127,7 @@ const AiAssistantPanel = ({
 
 	return (
 		<section
-			className={`${styles.panel} ${className}`}
+			className={styles.panel}
 			style={height ? { height } : undefined}
 			aria-label="AI Assistant"
 		>
@@ -152,6 +156,17 @@ const AiAssistantPanel = ({
 				>
 					<Plus width={15} height={15} />
 				</button>
+				{onClose && (
+					<Button
+						aria-label={closeLabel}
+						className={styles.iconButton}
+						title={closeLabel}
+						type="button"
+						onClick={onClose}
+					>
+						<CloseSquare height={18} width={18} />
+					</Button>
+				)}
 			</div>
 
 			<div className={styles.chat} ref={chatRef}>

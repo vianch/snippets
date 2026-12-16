@@ -319,7 +319,7 @@ const SnippetList = ({
 				)}
 
 				{isLoading ? (
-					<ul className={styles.snippetsList}>
+					<ul className={styles.snippetsList} aria-busy="true">
 						{Array.from({ length: 6 }).map((_, index) => (
 							<SkeletonSnippetItem key={index} />
 						))}

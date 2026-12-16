@@ -1,8 +1,16 @@
 "use client";
 
-import { ReactElement, useEffect, useMemo, useRef, useState } from "react";
+import {
+	ReactElement,
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { EditorView } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
+import { useTranslation } from "react-i18next";
 
 /* Lib */
 import SupportedLanguages from "@/lib/config/languages";
@@ -19,6 +27,8 @@ import {
 } from "@/lib/constants/preview.constants";
 import { getCodeMirrorTheme, ThemeName } from "@/lib/config/themes";
 import { aiActions, AiPaneTab } from "@/lib/constants/ai";
+import { I18nNamespaces } from "@/lib/constants/i18n.constants";
+import snippetsTranslations from "@/lib/i18n/snippets";
 import { requestAiAction } from "@/utils/ai.utils";
 
 /* Hooks */
@@ -39,7 +49,10 @@ import HtmlPreview from "@/components/HtmlPreview/HtmlPreview";
 import CodeConsole from "@/components/CodeConsole/CodeConsole";
 import AiAssistantPanel from "@/components/AiAssistantPanel/AiAssistantPanel";
 import SkeletonCodeEditor from "@/components/ui/Skeleton/SkeletonCodeEditor";
+import Button from "@/components/ui/Button/Button";
 import EmptyState from "@/components/ui/EmptyState/EmptyState";
+import CloseSquare from "@/components/ui/icons/CloseSquare";
+import Sparkle from "@/components/ui/icons/Sparkle";
 
 /* Utils */
 import {
@@ -93,6 +106,9 @@ const CodeEditor = ({
 	onNewSnippet,
 	onUploadMarkdown,
 }: CodeEditorProps): ReactElement => {
+	const { t } = useTranslation(I18nNamespaces.Snippets, {
+		i18n: snippetsTranslations,
+	});
 	const isMobile = useViewPortStore((state) => state.isMobile);
 	const isFocusMode = useViewPortStore((state) => state.isFocusMode);
 	const setFocusMode = useViewPortStore((state) => state.setFocusMode);
@@ -189,16 +205,48 @@ const CodeEditor = ({
 		LanguagePreviewKinds[currentSnippet.language] ?? PreviewKind.None;
 	const hasPreviewPanel = previewKind !== PreviewKind.None;
 	const isChatMode = rightPane === "chat";
-	const [isAiPanelVisible, setIsAiPanelVisible] = useState<boolean>(true);
-	const showPreview =
-		!isChatMode && hasPreviewPanel && !isTrashActive && isPreviewVisible;
+	const [isAiPanelVisible, setIsAiPanelVisible] = useState(false);
+	const aiLauncherId = useId();
+	const aiPanelId = useId();
+	const shouldFocusAiControls = useRef(false);
+	const canLaunchAi = !isChatMode && !isTrashActive && !isFocusMode;
 	const showChatPane =
-		(isChatMode || (isAiPanelVisible && !isMobile)) && !isTrashActive;
+		!isTrashActive && (isChatMode ? Boolean(snippet) : isAiPanelVisible);
+	const showPreview =
+		!isChatMode &&
+		hasPreviewPanel &&
+		!isTrashActive &&
+		isPreviewVisible &&
+		(Boolean(snippet) || isLoading) &&
+		(!isMobile || !showChatPane);
 	const hasRightPane = showPreview || showChatPane;
 	const aiPanelWorkspaceWidthPercent =
 		((100 - editorWidthPercent) * aiPanelWidthPercent) / 100;
-	const showPreviewToggle = hasPreviewPanel && !isChatMode;
+	const showPreviewToggle =
+		hasPreviewPanel && !isChatMode && (!isMobile || !showChatPane);
 	const canToggleFocusMode = isMarkdownLanguage && !isTrashActive;
+
+	useEffect(() => {
+		if (!shouldFocusAiControls.current) {
+			return;
+		}
+
+		shouldFocusAiControls.current = false;
+		document
+			.getElementById(isAiPanelVisible ? aiPanelId : aiLauncherId)
+			?.focus({ preventScroll: true });
+	}, [aiLauncherId, aiPanelId, isAiPanelVisible]);
+
+	const openAiPanel = (): void => {
+		shouldFocusAiControls.current = true;
+		setMobileChatTab(AiPaneTab.Chat);
+		setIsAiPanelVisible(true);
+	};
+
+	const closeAiPanel = (): void => {
+		shouldFocusAiControls.current = true;
+		setIsAiPanelVisible(false);
+	};
 
 	const togglePreviewHandler = (): void => {
 		setPreviewOverride(!isPreviewVisible);
@@ -218,6 +266,7 @@ const CodeEditor = ({
 	);
 
 	const showMarkdownToolbar =
+		(Boolean(snippet) || isLoading) &&
 		!isMobile &&
 		!isTrashActive &&
 		!isFocusMode &&
@@ -271,15 +320,27 @@ const CodeEditor = ({
 	});
 	const previewHeight = calculatePreviewHeight(isMobile, isFocusMode);
 
+	const emptyState = (
+		<EmptyState
+			title="No snippet selected"
+			description="Select a snippet from the list to start editing"
+			illustration="cursor"
+		/>
+	);
+
 	return (
 		<div
-			className={`${styles.codeEditorContainer} ${!snippet && !isLoading && styles.noSnippetContainer} ${isFocusMode ? styles.focusOverlay : ""}`}
+			aria-busy={isLoading}
+			className={`${styles.codeEditorContainer} ${!snippet && !isLoading && !showChatPane && styles.noSnippetContainer} ${isFocusMode ? styles.focusOverlay : ""}`}
 		>
 			{isLoading ? (
-				<SkeletonCodeEditor />
-			) : snippet ? (
+				<SkeletonCodeEditor
+					hasPreview={showPreview}
+					hasToolbar={showMarkdownToolbar}
+				/>
+			) : snippet || showChatPane ? (
 				<>
-					{!isTrashActive && !isFocusMode && (
+					{snippet && !isTrashActive && !isFocusMode && (
 						<>
 							<CodeEditorHeader
 								currentSnippet={currentSnippet}
@@ -288,9 +349,6 @@ const CodeEditor = ({
 								tagList={tagList}
 								detailsAnchorRef={detailsAnchorRef}
 								hasVersions={versionCount > 0}
-								hideAiButton={isChatMode}
-								isAiPanelVisible={isAiPanelVisible}
-								isMobile={isMobile}
 								showDetails={showDetails}
 								showHistory={showHistory}
 								onRemoveTag={removeTagHandler}
@@ -299,7 +357,6 @@ const CodeEditor = ({
 								onStarred={starringHandler}
 								onToggleDetails={() => setShowDetails(!showDetails)}
 								onToggleHistory={() => setShowHistory(!showHistory)}
-								onToggleAiPanel={() => setIsAiPanelVisible(!isAiPanelVisible)}
 								onTogglePublic={togglePublicHandler}
 								onUpdateName={updateCurrentSnippetName}
 							/>
@@ -381,30 +438,42 @@ const CodeEditor = ({
 						className={isMobile ? styles.splitViewMobile : styles.splitView}
 					>
 						{showChatPane && isMobile && (
-							<div className={styles.chatTabs} role="tablist">
-								<button
-									type="button"
-									role="tab"
-									aria-selected={mobileChatTab === AiPaneTab.Chat}
-									className={`${styles.chatTab} ${mobileChatTab === AiPaneTab.Chat ? styles.chatTabActive : ""}`}
-									onClick={() => setMobileChatTab(AiPaneTab.Chat)}
-								>
-									Chat
-								</button>
-								<button
-									type="button"
-									role="tab"
-									aria-selected={mobileChatTab === AiPaneTab.Code}
-									className={`${styles.chatTab} ${mobileChatTab === AiPaneTab.Code ? styles.chatTabActive : ""}`}
-									onClick={() => setMobileChatTab(AiPaneTab.Code)}
-								>
-									Code
-								</button>
+							<div className={styles.chatNavigation}>
+								<div className={styles.chatTabs} role="tablist">
+									<button
+										type="button"
+										role="tab"
+										aria-selected={mobileChatTab === AiPaneTab.Chat}
+										className={`${styles.chatTab} ${mobileChatTab === AiPaneTab.Chat ? styles.chatTabActive : ""}`}
+										onClick={() => setMobileChatTab(AiPaneTab.Chat)}
+									>
+										Chat
+									</button>
+									<button
+										type="button"
+										role="tab"
+										aria-selected={mobileChatTab === AiPaneTab.Code}
+										className={`${styles.chatTab} ${mobileChatTab === AiPaneTab.Code ? styles.chatTabActive : ""}`}
+										onClick={() => setMobileChatTab(AiPaneTab.Code)}
+									>
+										Code
+									</button>
+								</div>
+								{!isChatMode && (
+									<Button
+										aria-label={t("ai.close")}
+										className={styles.iconButton}
+										type="button"
+										onClick={closeAiPanel}
+									>
+										<CloseSquare height={20} width={20} />
+									</Button>
+								)}
 							</div>
 						)}
 
 						<div
-							className={`${styles.editorPanel} ${
+							className={`${styles.editorPanel} ${!snippet ? styles.emptyEditorPanel : ""} ${
 								showChatPane && isMobile && mobileChatTab !== AiPaneTab.Code
 									? styles.paneHidden
 									: ""
@@ -427,37 +496,41 @@ const CodeEditor = ({
 									showPreviewToggle={showPreviewToggle}
 								/>
 							)}
-							<CodeMirror
-								autoFocus={false}
-								indentWithTab={true}
-								basicSetup={
-									isTrashActive ? { lineNumbers: true } : codeMirrorOptions
-								}
-								placeholder={"Write your snipped here"}
-								className={`${styles.codeMirrorContainer} ${
-									isFocusMode ? styles.focusCodeMirror : ""
-								}`}
-								value={currentSnippet?.snippet ?? ""}
-								extensions={[
-									currentSnippet.extension,
-									inlineCompletionExtension,
-									wikiAutocompleteExtension,
-									...(isMarkdownLanguage && !isTrashActive
-										? [markdownKeymap]
-										: []),
-									...markdownProseExtensions,
-								]}
-								theme={editorTheme}
-								height={
-									showChatPane && isMobile ? chatTabPaneHeight : editorHeight
-								}
-								width="100%"
-								readOnly={isTrashActive}
-								onChange={updateCurrentSnippetValue}
-								onCreateEditor={(view) => {
-									editorViewRef.current = view;
-								}}
-							/>
+							{snippet ? (
+								<CodeMirror
+									autoFocus={false}
+									indentWithTab={true}
+									basicSetup={
+										isTrashActive ? { lineNumbers: true } : codeMirrorOptions
+									}
+									placeholder={"Write your snipped here"}
+									className={`${styles.codeMirrorContainer} ${
+										isFocusMode ? styles.focusCodeMirror : ""
+									}`}
+									value={currentSnippet?.snippet ?? ""}
+									extensions={[
+										currentSnippet.extension,
+										inlineCompletionExtension,
+										wikiAutocompleteExtension,
+										...(isMarkdownLanguage && !isTrashActive
+											? [markdownKeymap]
+											: []),
+										...markdownProseExtensions,
+									]}
+									theme={editorTheme}
+									height={
+										showChatPane && isMobile ? chatTabPaneHeight : editorHeight
+									}
+									width="100%"
+									readOnly={isTrashActive}
+									onChange={updateCurrentSnippetValue}
+									onCreateEditor={(view) => {
+										editorViewRef.current = view;
+									}}
+								/>
+							) : (
+								emptyState
+							)}
 						</div>
 						{!isMobile && hasRightPane && (
 							<div
@@ -496,7 +569,9 @@ const CodeEditor = ({
 									/>
 								)}
 								<div
-									className={`${styles.aiPanelWrapper} ${
+									id={aiPanelId}
+									tabIndex={-1}
+									className={`${styles.aiPanelWrapper} ${!isChatMode ? styles.aiPanelReveal : ""} ${isMobile && mobileChatTab !== AiPaneTab.Chat ? styles.paneHidden : ""} ${
 										showPreview
 											? styles.aiPanelWrapperResized
 											: styles.aiPanelWrapperFill
@@ -508,16 +583,17 @@ const CodeEditor = ({
 									}
 								>
 									<AiAssistantPanel
-										currentSnippet={currentSnippet}
+										closeLabel={t("ai.close")}
+										currentSnippet={snippet ? currentSnippet : null}
 										allSnippets={allSnippets}
 										height={isMobile ? chatTabPaneHeight : previewHeight}
-										className={
-											isMobile && mobileChatTab !== AiPaneTab.Chat
-												? styles.paneHidden
-												: ""
+										onClose={
+											!isChatMode && !isMobile ? closeAiPanel : undefined
 										}
-										onCopyToSnippet={handleCopyToSnippet}
-										onReplaceSnippet={updateCurrentSnippetValue}
+										onCopyToSnippet={snippet ? handleCopyToSnippet : undefined}
+										onReplaceSnippet={
+											snippet ? updateCurrentSnippetValue : undefined
+										}
 										onSelectSnippet={onActiveSnippet}
 										onNewSnippet={onNewSnippet}
 									/>
@@ -527,11 +603,21 @@ const CodeEditor = ({
 					</div>
 				</>
 			) : (
-				<EmptyState
-					title="No snippet selected"
-					description="Select a snippet from the list to start editing"
-					illustration="cursor"
-				/>
+				emptyState
+			)}
+			{canLaunchAi && !isAiPanelVisible && (
+				<Button
+					id={aiLauncherId}
+					aria-label={t("ai.open")}
+					className={styles.aiLauncher}
+					disabled={isLoading}
+					shape="pill"
+					title={t("ai.open")}
+					type="button"
+					onClick={openAiPanel}
+				>
+					<Sparkle height={24} width={24} />
+				</Button>
 			)}
 		</div>
 	);
