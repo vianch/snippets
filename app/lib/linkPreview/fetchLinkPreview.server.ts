@@ -1,5 +1,3 @@
-import { lookup } from "node:dns/promises";
-
 import {
 	LinkPreviewAllowedContentTypePattern,
 	LinkPreviewAllowedProtocol,
@@ -10,11 +8,8 @@ import {
 	LinkPreviewMaxRedirects,
 } from "@/lib/constants/linkPreview.constants";
 import { HttpStatusCode } from "@/lib/constants/ui.constants";
-import {
-	extractLinkPreviewFromHead,
-	isBlockedHostname,
-	isPrivateIpAddress,
-} from "@/utils/linkPreview.utils";
+import fetchPublicUrl from "@/lib/network/fetchPublicUrl";
+import { extractLinkPreviewFromHead } from "@/utils/linkPreview.utils";
 
 // Bounded, oldest-eviction cache — insertion order is Map's natural order, so
 // evicting `.keys().next().value` always removes the longest-lived entry.
@@ -51,38 +46,6 @@ const writeCache = (url: string, preview: LinkPreviewData): void => {
 	});
 };
 
-// Every hop (the initial URL and every redirect target) must independently
-// pass scheme + hostname + resolved-IP checks — a redirect is exactly how an
-// attacker turns an allowed public URL into a request against an internal
-// service.
-const assertSafeDestination = async (candidateUrl: URL): Promise<void> => {
-	if (candidateUrl.protocol !== LinkPreviewAllowedProtocol) {
-		throw new Error("Blocked destination: disallowed protocol");
-	}
-
-	const hostname = candidateUrl.hostname.toLowerCase();
-
-	if (isBlockedHostname(hostname)) {
-		throw new Error("Blocked destination: disallowed hostname");
-	}
-
-	const resolvedAddresses = await lookup(hostname, { all: true }).catch(
-		() => []
-	);
-
-	if (resolvedAddresses.length === 0) {
-		throw new Error("Blocked destination: hostname did not resolve");
-	}
-
-	const hasPrivateAddress = resolvedAddresses.some((resolved) =>
-		isPrivateIpAddress(resolved.address)
-	);
-
-	if (hasPrivateAddress) {
-		throw new Error("Blocked destination: resolved address is private");
-	}
-};
-
 // Reads the response body up to the byte cap and aborts (rather than
 // buffering an unbounded upstream response) past it.
 const readBodyWithCap = async (response: Response): Promise<string> => {
@@ -107,15 +70,16 @@ const readBodyWithCap = async (response: Response): Promise<string> => {
 				continue;
 			}
 
-			totalBytes += value.byteLength;
+			const remainingBytes = LinkPreviewMaxBodyBytes - totalBytes;
 
-			if (totalBytes > LinkPreviewMaxBodyBytes) {
-				chunks.push(decoder.decode(value.slice(0, LinkPreviewMaxBodyBytes)));
+			if (value.byteLength >= remainingBytes) {
+				chunks.push(decoder.decode(value.slice(0, remainingBytes)));
 				isFinished = true;
 
 				continue;
 			}
 
+			totalBytes += value.byteLength;
 			chunks.push(decoder.decode(value, { stream: true }));
 		}
 	} finally {
@@ -132,11 +96,12 @@ const fetchWithManualRedirects = async (
 	let currentUrl = initialUrl;
 
 	for (let hop = 0; hop <= LinkPreviewMaxRedirects; hop += 1) {
-		await assertSafeDestination(currentUrl);
+		if (currentUrl.protocol !== LinkPreviewAllowedProtocol) {
+			return null;
+		}
 
-		const response = await fetch(currentUrl, {
+		const response = await fetchPublicUrl(currentUrl, {
 			headers: { Accept: "text/html" },
-			redirect: "manual",
 			signal: abortSignal,
 		});
 
@@ -146,6 +111,7 @@ const fetchWithManualRedirects = async (
 		const location = response.headers.get("location");
 
 		if (isRedirect && location) {
+			await response.body?.cancel();
 			currentUrl = new URL(location, currentUrl);
 
 			continue;
@@ -153,7 +119,12 @@ const fetchWithManualRedirects = async (
 
 		const contentType = response.headers.get("content-type") ?? "";
 
-		if (!LinkPreviewAllowedContentTypePattern.test(contentType)) {
+		if (
+			!response.ok ||
+			!LinkPreviewAllowedContentTypePattern.test(contentType)
+		) {
+			await response.body?.cancel();
+
 			return null;
 		}
 

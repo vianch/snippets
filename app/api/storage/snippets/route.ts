@@ -8,7 +8,7 @@ import { HttpStatusCode } from "@/lib/constants/ui.constants";
 import { logger } from "@/lib/logger/logger";
 import { loadActiveConfig } from "@/lib/storage/config.server";
 import { runWithServerStorage } from "@/lib/storage/server/resolve";
-import createSupabaseServerClient from "@/lib/supabase/server";
+import requireVerifiedSession from "@/lib/supabase/requireVerifiedSession";
 
 type StorageRequestBody = {
 	args?: unknown[];
@@ -83,16 +83,10 @@ const dispatch = (
 };
 
 export const POST = async (request: NextRequest): Promise<NextResponse> => {
-	const { supabase } = await createSupabaseServerClient(request);
-	const {
-		data: { user },
-	} = await supabase.auth.getUser();
+	const { error: sessionError, user } = await requireVerifiedSession(request);
 
-	if (!user) {
-		return NextResponse.json(
-			{ error: "Unauthorized" },
-			{ status: HttpStatusCode.Unauthorized }
-		);
+	if (sessionError) {
+		return sessionError;
 	}
 
 	const body = (await request.json().catch(() => ({}))) as StorageRequestBody;

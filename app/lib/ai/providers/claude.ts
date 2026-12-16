@@ -57,6 +57,7 @@ export const connectClaude = async (
 				messages,
 				...(withThinking && thinking ? { thinking } : {}),
 			}),
+			redirect: "error",
 			signal: abortSignal,
 		});
 
@@ -67,12 +68,16 @@ export const connectClaude = async (
 	}
 
 	// Thinking support varies across model generations; retry without it.
+	if (thinking) {
+		await firstResponse.body?.cancel();
+	}
+
 	const retryResponse = thinking ? await requestOnce(false) : firstResponse;
 
 	if (!retryResponse.ok) {
-		const errorData = await retryResponse.json().catch(() => ({}));
+		await retryResponse.body?.cancel();
 
-		throw new Error(errorData?.error?.message || "Claude API request failed");
+		throw new Error(`Claude API request failed (HTTP ${retryResponse.status})`);
 	}
 
 	return retryResponse;

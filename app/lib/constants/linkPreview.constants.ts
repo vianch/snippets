@@ -51,4 +51,3 @@ export const LinkPreviewHeadClosingPattern = /<\/head>/i;
 // IPv4-mapped IPv6 forms (::ffff:10.0.0.1, ::ffff:a00:1) resolve to private
 // space but do not match the plain IPv6 patterns in network.ts; catch them
 // separately before falling back to the shared IPv4/IPv6 checks.
-export const LinkPreviewIpv4MappedPattern = /^::ffff:/i;

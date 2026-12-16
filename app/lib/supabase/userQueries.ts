@@ -1,6 +1,7 @@
 import supabase from "@/lib/supabase/client";
-import { AppRole, RoleClaimKey, RolesTableName } from "@/lib/constants/roles";
+import { AppRole, RolesTableName } from "@/lib/constants/roles";
 import { HttpStatusCode } from "@/lib/constants/ui.constants";
+import { isUserEmailDemo } from "@/utils/account.utils";
 import { AuthError, UserAttributes, UserResponse } from "@supabase/supabase-js";
 
 export const getUserDataFromServer = async (): Promise<User> => {
@@ -56,17 +57,9 @@ export const getUserEmailBySession = async (): Promise<
 };
 
 export const getCurrentUserRole = async (): Promise<AppRole> => {
-	const { data } = await supabase.auth.getClaims();
-	const claims = data?.claims as Record<string, unknown> | undefined;
-	const claimed = claims?.[RoleClaimKey];
-
-	if (claimed === AppRole.Admin || claimed === AppRole.User) {
-		return claimed;
-	}
-
 	const userId = await getUserIdBySession();
 
-	if (!userId) {
+	if (!userId || isUserEmailDemo(await getUserEmailBySession())) {
 		return AppRole.User;
 	}
 

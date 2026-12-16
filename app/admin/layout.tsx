@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 
 /* Lib */
 import { AppRole, NonAdminRedirectPath } from "@/lib/constants/roles";
+import isMfaVerificationRequired from "@/lib/supabase/isMfaVerificationRequired";
 import { resolveUserRole } from "@/lib/supabase/roles";
 import createSupabaseServerComponentClient from "@/lib/supabase/serverComponent";
 
@@ -19,11 +20,11 @@ export default async function AdminLayout({
 		data: { user },
 	} = await supabase.auth.getUser();
 
-	if (!user) {
+	if (!user || (await isMfaVerificationRequired(supabase, user))) {
 		redirect(NonAdminRedirectPath);
 	}
 
-	const role = await resolveUserRole(supabase, user.id);
+	const role = await resolveUserRole(supabase, user);
 
 	if (role !== AppRole.Admin) {
 		redirect(NonAdminRedirectPath);

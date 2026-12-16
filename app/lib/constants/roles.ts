@@ -9,7 +9,6 @@ export const enum AppRole {
 
 // JWT claim injected by the custom access token hook
 // (supabase/migrations/20260621090100_create_custom_access_token_hook.sql).
-export const RoleClaimKey = "user_role";
 
 export const RolesTableName = "user_roles";
 

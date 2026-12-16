@@ -1,7 +1,8 @@
-import { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 
-import { AppRole, RoleClaimKey, RolesTableName } from "@/lib/constants/roles";
+import { AppRole, RolesTableName } from "@/lib/constants/roles";
 import createSupabaseAdminClient from "@/lib/supabase/admin";
+import { isUserEmailDemo } from "@/utils/account.utils";
 
 // Coerces any stored/claimed value into a known role, defaulting to User.
 export const normalizeRole = (value: unknown): AppRole =>
@@ -9,40 +10,18 @@ export const normalizeRole = (value: unknown): AppRole =>
 
 export const isAdminRole = (role: AppRole): boolean => role === AppRole.Admin;
 
-// Reads the role from the JWT (zero database round-trip) when the custom access
-// token hook is registered. Returns null when the claim is absent.
-const readRoleFromClaims = async (
-	client: SupabaseClient
-): Promise<AppRole | null> => {
-	const { data } = await client.auth.getClaims();
-	// The hook injects `user_role`; the typed JwtPayload doesn't know about it.
-	const claims = data?.claims as Record<string, unknown> | undefined;
-	const claimed = claims?.[RoleClaimKey];
-
-	if (claimed === AppRole.Admin || claimed === AppRole.User) {
-		return claimed;
-	}
-
-	return null;
-};
-
-// Resolves the role for the *current* session client: JWT claim first, then a
-// direct read of the user's own row (allowed by RLS) as a fallback. Works in
-// both the proxy and Server Components.
 export const resolveUserRole = async (
 	client: SupabaseClient,
-	userId: string
+	user: User
 ): Promise<AppRole> => {
-	const claimRole = await readRoleFromClaims(client);
-
-	if (claimRole) {
-		return claimRole;
+	if (isUserEmailDemo(user.email)) {
+		return AppRole.User;
 	}
 
 	const { data } = await client
 		.from(RolesTableName)
 		.select("role")
-		.eq("user_id", userId)
+		.eq("user_id", user.id)
 		.maybeSingle();
 
 	return normalizeRole(data?.role);
@@ -72,9 +51,7 @@ export const fetchRoleMap = async (
 	return map;
 };
 
-// Sets (upserts) a user's role via the service-role client. Note: the change
-// only reaches an existing session's JWT after its next token refresh; the
-// admin UI reflects the DB value immediately because it re-reads the table.
+// Sets (upserts) a user's role via the service-role client.
 export const setUserRole = async (
 	userId: string,
 	role: AppRole

@@ -7,10 +7,8 @@ import { demoAccountData } from "@/lib/constants/account";
  * @param email
  * @returns boolean - true if the user is a demo user, false otherwise
  */
-export const isUserEmailDemo = (email: string): boolean => {
-	// Check if the user is a demo user based on their email
-	return email === demoAccountData.email;
-};
+export const isUserEmailDemo = (email: string | null | undefined): boolean =>
+	email?.toLowerCase() === demoAccountData.email.toLowerCase();
 
 /**
  *

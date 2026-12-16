@@ -5,7 +5,7 @@ import { AppRole } from "@/lib/constants/roles";
 import { HttpStatusCode } from "@/lib/constants/ui.constants";
 import { logger } from "@/lib/logger/logger";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
-import { rejectDemoActor, requireAdmin } from "@/lib/supabase/adminGuard";
+import { requireAdmin } from "@/lib/supabase/adminGuard";
 import { createAdminUser, listAdminUsers } from "@/lib/supabase/adminUsers";
 
 // This endpoint reflects live mutations (create/disable/delete), so it must
@@ -57,12 +57,6 @@ export const POST = async (request: NextRequest): Promise<NextResponse> => {
 		});
 
 		return guard.error;
-	}
-
-	const demoBlock = rejectDemoActor(guard.user);
-
-	if (demoBlock) {
-		return demoBlock;
 	}
 
 	const body = (await request

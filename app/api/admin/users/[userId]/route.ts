@@ -4,11 +4,7 @@ import { AppRole } from "@/lib/constants/roles";
 import { HttpStatusCode } from "@/lib/constants/ui.constants";
 import { logger } from "@/lib/logger/logger";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
-import {
-	rejectDemoActor,
-	rejectDemoTarget,
-	requireAdmin,
-} from "@/lib/supabase/adminGuard";
+import { rejectDemoTarget, requireAdmin } from "@/lib/supabase/adminGuard";
 import {
 	deleteAdminUser,
 	getAdminUserEmail,
@@ -40,12 +36,6 @@ export const PATCH = async (
 		});
 
 		return guard.error;
-	}
-
-	const demoActorBlock = rejectDemoActor(guard.user);
-
-	if (demoActorBlock) {
-		return demoActorBlock;
 	}
 
 	const { userId } = await context.params;
@@ -116,12 +106,6 @@ export const DELETE = async (
 		});
 
 		return guard.error;
-	}
-
-	const demoActorBlock = rejectDemoActor(guard.user);
-
-	if (demoActorBlock) {
-		return demoActorBlock;
 	}
 
 	const { userId } = await context.params;

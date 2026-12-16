@@ -3,11 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { HttpStatusCode } from "@/lib/constants/ui.constants";
 import { logger } from "@/lib/logger/logger";
 import { isAdminClientConfigured } from "@/lib/supabase/admin";
-import {
-	rejectDemoActor,
-	rejectDemoTarget,
-	requireAdmin,
-} from "@/lib/supabase/adminGuard";
+import { rejectDemoTarget, requireAdmin } from "@/lib/supabase/adminGuard";
 import {
 	getAdminUserEmail,
 	revokeUserSessions,
@@ -35,12 +31,6 @@ export const POST = async (
 		});
 
 		return guard.error;
-	}
-
-	const demoActorBlock = rejectDemoActor(guard.user);
-
-	if (demoActorBlock) {
-		return demoActorBlock;
 	}
 
 	const { userId } = await context.params;

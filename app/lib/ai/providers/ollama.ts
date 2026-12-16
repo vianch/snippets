@@ -5,6 +5,7 @@ import {
 	ollamaTimeout,
 	UserRole,
 } from "@/lib/constants/ai";
+import fetchOllama from "@/lib/ai/providers/fetchOllama";
 import { readResponseLines } from "@/lib/ai/streamLines";
 
 const rememberContextWindow = (cacheKey: string, value: number): void => {
@@ -26,9 +27,10 @@ const rememberContextWindow = (cacheKey: string, value: number): void => {
 export const fetchOllamaContextWindow = async (
 	baseUrl: string,
 	model: string,
-	apiKey: string | undefined
+	apiKey: string | undefined,
+	isUserConfigured: boolean
 ): Promise<number> => {
-	const cacheKey = `${baseUrl}::${model}`;
+	const cacheKey = `${isUserConfigured}::${baseUrl}::${model}`;
 	const cached = ollamaContextWindowCache.get(cacheKey);
 
 	if (typeof cached === "number") {
@@ -44,13 +46,21 @@ export const fetchOllamaContextWindow = async (
 			headers["Authorization"] = `Bearer ${apiKey}`;
 		}
 
-		const response = await fetch(`${baseUrl}/api/show`, {
-			method: "POST",
-			headers,
-			body: JSON.stringify({ name: model }),
-		});
+		const response = await fetchOllama(
+			baseUrl,
+			"/api/show",
+			{
+				method: "POST",
+				headers,
+				body: JSON.stringify({ name: model }),
+				signal: AbortSignal.timeout(ollamaTimeout),
+			},
+			isUserConfigured
+		);
 
 		if (!response.ok) {
+			await response.body?.cancel();
+
 			return 0;
 		}
 
@@ -76,6 +86,7 @@ export const connectOllama = async (
 	model: string,
 	baseUrl: string,
 	apiKey: string | undefined,
+	isUserConfigured: boolean,
 	abortSignal?: AbortSignal
 ): Promise<Response> => {
 	const headers: Record<string, string> = {
@@ -98,20 +109,25 @@ export const connectOllama = async (
 		}
 
 		try {
-			return await fetch(`${baseUrl}/api/chat`, {
-				method: "POST",
-				headers,
-				body: JSON.stringify({
-					model,
-					messages: [
-						{ role: UserRole.System, content: systemPrompt },
-						...messages,
-					],
-					stream: true,
-					...(withThinking ? { think: true } : {}),
-				}),
-				signal: controller.signal,
-			});
+			return await fetchOllama(
+				baseUrl,
+				"/api/chat",
+				{
+					method: "POST",
+					headers,
+					body: JSON.stringify({
+						model,
+						messages: [
+							{ role: UserRole.System, content: systemPrompt },
+							...messages,
+						],
+						stream: true,
+						...(withThinking ? { think: true } : {}),
+					}),
+					signal: controller.signal,
+				},
+				isUserConfigured
+			);
 		} finally {
 			clearTimeout(timeoutId);
 			abortSignal?.removeEventListener("abort", handleAbort);
@@ -125,9 +141,13 @@ export const connectOllama = async (
 		return thinkingResponse;
 	}
 
+	await thinkingResponse.body?.cancel();
+
 	const plainResponse = await requestOnce(false);
 
 	if (!plainResponse.ok) {
+		await plainResponse.body?.cancel();
+
 		throw new Error("Ollama request failed");
 	}
 

@@ -31,7 +31,7 @@ import {
 	connectOpenAiCompatible,
 	pumpOpenAiCompatibleStream,
 } from "@/lib/ai/providers/openAiCompatible";
-import createSupabaseServerClient from "@/lib/supabase/server";
+import requireVerifiedSession from "@/lib/supabase/requireVerifiedSession";
 import { sanitizeHistory } from "@/utils/chat.utils";
 import { stripMarkdownCodeFences } from "@/utils/string.utils";
 import { isSafeRemoteUrl } from "@/utils/url.utils";
@@ -157,16 +157,10 @@ const buildAskSystemPrompt = (
 
 export const POST = async (request: NextRequest): Promise<Response> => {
 	try {
-		const { supabase } = await createSupabaseServerClient(request);
-		const {
-			data: { user },
-		} = await supabase.auth.getUser();
+		const { error: sessionError, user } = await requireVerifiedSession(request);
 
-		if (!user) {
-			return NextResponse.json(
-				{ error: "Unauthorized" },
-				{ status: HttpStatusCode.Unauthorized }
-			);
+		if (sessionError) {
+			return sessionError;
 		}
 
 		const body = (await request.json()) as AiRequest;
@@ -399,6 +393,7 @@ export const POST = async (request: NextRequest): Promise<Response> => {
 				ollamaModel,
 				ollamaUrl,
 				ollamaApiKey,
+				Boolean(aiUrl),
 				upstreamAbort.signal
 			);
 
@@ -406,7 +401,8 @@ export const POST = async (request: NextRequest): Promise<Response> => {
 				const contextWindowPromise = fetchOllamaContextWindow(
 					ollamaUrl,
 					ollamaModel,
-					ollamaApiKey
+					ollamaApiKey,
+					Boolean(aiUrl)
 				);
 				const outcome = await pumpOllamaStream(upstream, emit);
 				const contextWindow = await contextWindowPromise;
@@ -426,7 +422,7 @@ export const POST = async (request: NextRequest): Promise<Response> => {
 		}
 
 		// 2. Try Ollama Cloud directly with API key
-		if (ollamaApiKey && ollamaUrl !== ollamaCloudUrl) {
+		if (!aiUrl && ollamaApiKey && ollamaUrl !== ollamaCloudUrl) {
 			try {
 				const upstream = await connectOllama(
 					messages,
@@ -434,6 +430,7 @@ export const POST = async (request: NextRequest): Promise<Response> => {
 					ollamaModel,
 					ollamaCloudUrl,
 					ollamaApiKey,
+					false,
 					upstreamAbort.signal
 				);
 
@@ -441,7 +438,8 @@ export const POST = async (request: NextRequest): Promise<Response> => {
 					const contextWindowPromise = fetchOllamaContextWindow(
 						ollamaCloudUrl,
 						ollamaModel,
-						ollamaApiKey
+						ollamaApiKey,
+						false
 					);
 					const outcome = await pumpOllamaStream(upstream, emit);
 					const contextWindow = await contextWindowPromise;
@@ -471,7 +469,7 @@ export const POST = async (request: NextRequest): Promise<Response> => {
 		}
 
 		// 3. Fallback to Claude API
-		const fallbackApiKey = aiApiKey || process.env.ANTHROPIC_API_KEY || "";
+		const fallbackApiKey = aiUrl ? "" : process.env.ANTHROPIC_API_KEY || "";
 
 		if (!fallbackApiKey) {
 			return NextResponse.json(
