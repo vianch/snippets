@@ -6,8 +6,10 @@ import {
 	FormEvent,
 	ChangeEvent,
 	useEffect,
+	useId,
 } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslation } from "react-i18next";
 
 /* Lib */
 import {
@@ -16,7 +18,9 @@ import {
 	FormMessageTypes,
 	regexPatterns,
 } from "@/lib/constants/form";
-import { AuthFormStep, MfaCodeLength } from "@/lib/constants/mfa";
+import { I18nNamespaces } from "@/lib/constants/i18n.constants";
+import { AuthFormStep, mfaCodeLength } from "@/lib/constants/mfa";
+import authTranslations from "@/lib/i18n/auth";
 import supabase from "@/lib/supabase/client";
 import {
 	challengeAndVerifyMfaFactor,
@@ -36,16 +40,19 @@ import Lock from "@/components/ui/icons/Lock";
 import EyeOpen from "@/components/ui/icons/EyeOpen";
 import EyeClosed from "@/components/ui/icons/EyeClosed";
 import Alert from "@/components/ui/Alert/Alert";
+import OtpField from "@/components/ui/OtpField/OtpField";
 
 /* Styles */
 import styles from "./authform.module.css";
 
 const AuthForm = (): ReactElement => {
+	const { t } = useTranslation(I18nNamespaces.Auth, { i18n: authTranslations });
+	const mfaDescriptionId = useId();
 	const [loading, setLoading] = useState(false);
 	const [showPassword, setShowPassword] = useState(false);
 	const [submitted, setSubmitted] = useState(false);
 	const [step, setStep] = useState<AuthFormStep>(AuthFormStep.Credentials);
-	const [mfaCode, setMfaCode] = useState("");
+	const [mfaDigits, setMfaDigits] = useState<string[]>([]);
 	const [recoveryCode, setRecoveryCode] = useState("");
 	const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 	const [formData, setFormData] = useState<{
@@ -134,10 +141,13 @@ const AuthForm = (): ReactElement => {
 	};
 
 	const handleVerifyMfa = async (): Promise<void> => {
-		if (mfaCode.length !== MfaCodeLength) {
+		const mfaCode = mfaDigits.join("");
+		const isCodeIncomplete = mfaCode.length !== mfaCodeLength;
+
+		if (isCodeIncomplete) {
 			setFormData({
 				...formData,
-				text: `Enter the ${MfaCodeLength}-digit code from your authenticator app`,
+				text: t("otpIncomplete", { length: mfaCodeLength }),
 				type: FormMessageTypes.Warning,
 			});
 
@@ -166,7 +176,7 @@ const AuthForm = (): ReactElement => {
 				text: "Invalid or expired code, please try again",
 				type: FormMessageTypes.Error,
 			});
-			setMfaCode("");
+			setMfaDigits([]);
 			setLoading(false);
 
 			return;
@@ -212,7 +222,7 @@ const AuthForm = (): ReactElement => {
 		setStep(AuthFormStep.Credentials);
 		setUseRecoveryCode(false);
 		setRecoveryCode("");
-		setMfaCode("");
+		setMfaDigits([]);
 		setFormData((previous) => ({
 			...previous,
 			password: "",
@@ -246,7 +256,7 @@ const AuthForm = (): ReactElement => {
 	const handleCancelMfa = async (): Promise<void> => {
 		await supabase.auth.signOut();
 		setStep(AuthFormStep.Credentials);
-		setMfaCode("");
+		setMfaDigits([]);
 		setRecoveryCode("");
 		setUseRecoveryCode(false);
 		setSubmitted(false);
@@ -260,7 +270,7 @@ const AuthForm = (): ReactElement => {
 
 	const toggleRecoveryMode = (): void => {
 		setUseRecoveryCode((previous) => !previous);
-		setMfaCode("");
+		setMfaDigits([]);
 		setRecoveryCode("");
 		setSubmitted(false);
 		setFormData((previous) => ({
@@ -297,12 +307,8 @@ const AuthForm = (): ReactElement => {
 		setSubmitted(false);
 	};
 
-	const handleMfaCodeChange = (event: ChangeEvent<HTMLInputElement>): void => {
-		const digitsOnly = (event.target.value ?? "")
-			.replace(/\D/g, "")
-			.slice(0, MfaCodeLength);
-
-		setMfaCode(digitsOnly);
+	const handleMfaDigitsChange = (digits: string[]): void => {
+		setMfaDigits(digits);
 		setFormData((previous) => ({
 			...previous,
 			text: "",
@@ -327,8 +333,17 @@ const AuthForm = (): ReactElement => {
 		<EyeClosed width={20} height={20} onClick={togglePasswordVisibility} />
 	);
 
+	const isMfaVerification = step === AuthFormStep.MfaVerification;
+	const isMfaCodeInvalid =
+		submitted &&
+		(formData.type === FormMessageTypes.Error ||
+			formData.type === FormMessageTypes.Warning);
+	const formClassName = isMfaVerification
+		? `${styles.form} ${styles.mfaForm}`
+		: styles.form;
+
 	return (
-		<form className={styles.form} onSubmit={handleSubmit}>
+		<form className={formClassName} onSubmit={handleSubmit}>
 			{submitted && formData.type !== FormMessageTypes.Unset && (
 				<Alert severity={formData.type}>{formData.text}</Alert>
 			)}
@@ -370,10 +385,10 @@ const AuthForm = (): ReactElement => {
 				</>
 			) : (
 				<>
-					<p className={styles.mfaHelp}>
+					<p className={styles.mfaHelp} id={mfaDescriptionId}>
 						{useRecoveryCode
 							? "Enter one of your saved recovery codes to sign in. This removes two-factor authentication."
-							: `Enter the ${MfaCodeLength}-digit code from your authenticator app to finish signing in.`}
+							: t("otpHelp", { length: mfaCodeLength })}
 					</p>
 
 					{useRecoveryCode ? (
@@ -390,17 +405,17 @@ const AuthForm = (): ReactElement => {
 							onChange={handleRecoveryCodeChange}
 						/>
 					) : (
-						<Input
-							className="inputField"
-							fat
-							dark={false}
-							type="text"
-							placeholder="Verification code"
-							Icon={<Lock width={24} height={24} />}
-							value={mfaCode}
-							required={true}
-							maxLength={MfaCodeLength}
-							onChange={handleMfaCodeChange}
+						<OtpField
+							descriptionId={mfaDescriptionId}
+							digits={mfaDigits}
+							disabled={loading}
+							getDigitLabel={(position) =>
+								t("otpDigit", { length: mfaCodeLength, position })
+							}
+							invalid={isMfaCodeInvalid}
+							label={t("otpLabel")}
+							length={mfaCodeLength}
+							onChange={handleMfaDigitsChange}
 						/>
 					)}
 

@@ -2,7 +2,7 @@ import { ReactElement, useState, useEffect, ChangeEvent } from "react";
 
 /* Lib */
 import { FormMessageTypes } from "@/lib/constants/form";
-import { MfaCodeLength, TwoFactorMode } from "@/lib/constants/mfa";
+import { mfaCodeLength, TwoFactorMode } from "@/lib/constants/mfa";
 import {
 	challengeAndVerifyMfaFactor,
 	cleanupUnverifiedTotpFactors,
@@ -108,9 +108,9 @@ const TwoFactorSettings = ({
 	};
 
 	const confirmEnrollment = async (): Promise<void> => {
-		if (!enrollment || code.length !== MfaCodeLength) {
+		if (!enrollment || code.length !== mfaCodeLength) {
 			setMessage({
-				text: `Enter the ${MfaCodeLength}-digit code from your authenticator app`,
+				text: `Enter the ${mfaCodeLength}-digit code from your authenticator app`,
 				type: FormMessageTypes.Warning,
 			});
 
@@ -212,9 +212,9 @@ const TwoFactorSettings = ({
 	};
 
 	const confirmDisable = async (): Promise<void> => {
-		if (code.length !== MfaCodeLength) {
+		if (code.length !== mfaCodeLength) {
 			setMessage({
-				text: `Enter the ${MfaCodeLength}-digit code to disable two-factor authentication`,
+				text: `Enter the ${mfaCodeLength}-digit code to disable two-factor authentication`,
 				type: FormMessageTypes.Warning,
 			});
 
@@ -298,7 +298,7 @@ const TwoFactorSettings = ({
 	const handleCodeChange = (event: ChangeEvent<HTMLInputElement>): void => {
 		const digitsOnly = (event.target.value ?? "")
 			.replace(/\D/g, "")
-			.slice(0, MfaCodeLength);
+			.slice(0, mfaCodeLength);
 
 		setCode(digitsOnly);
 		resetMessage();
@@ -361,7 +361,7 @@ const TwoFactorSettings = ({
 						placeholder="6-digit code"
 						fat
 						value={code}
-						maxLength={MfaCodeLength}
+						maxLength={mfaCodeLength}
 						Icon={<Lock width={18} height={18} />}
 						onChange={handleCodeChange}
 						disableMargin
@@ -400,7 +400,7 @@ const TwoFactorSettings = ({
 						placeholder="6-digit code"
 						fat
 						value={code}
-						maxLength={MfaCodeLength}
+						maxLength={mfaCodeLength}
 						Icon={<Lock width={18} height={18} />}
 						onChange={handleCodeChange}
 						disableMargin

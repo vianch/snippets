@@ -42,3 +42,8 @@ type: project
 - Protected APIs now require MFA for enrolled accounts. Administrator authorization reads the current database role.
 - The December 2026 Supabase migrations require an ordered rollout documented in `supabase/README.md`.
 - The dependency audit covers the full pnpm lockfile through `pnpm run audit`.
+
+## 2026-12-16 — Login verification code
+
+- Replaced the authenticator input with six native digit slots that support numeric typing, keyboard navigation, and full-code paste. The login form still owns verification and recovery.
+- Verified the built login route in desktop and 320px Chromium with simulated Supabase responses.

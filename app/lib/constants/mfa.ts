@@ -25,7 +25,7 @@ export const enum TwoFactorMode {
 	RecoveryCodes = "recovery-codes",
 }
 
-export const MfaCodeLength = 6;
+export const mfaCodeLength = 6;
 
 export const MfaFriendlyName = "Snippets Authenticator";
 
