@@ -2,6 +2,10 @@
 	width: 70%;
 }
 
+.mfaForm {
+	width: min(calc(100% - 2rem), 21rem);
+}
+
 .button {
 	margin: 0.313rem 0.5rem;
 	width: calc(100% - 1rem);
